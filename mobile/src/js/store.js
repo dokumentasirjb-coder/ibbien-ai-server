@@ -1,5 +1,18 @@
 import { createStore } from 'framework7';
-import { apiRequest, apiStreamRequest, getUser } from './function.js';
+import {
+  apiRequest,
+  apiStreamRequest,
+  getSelectedModel,
+  getUser,
+  setSelectedModel as persistSelectedModel,
+} from './function.js';
+
+const DEFAULT_MODELS = [
+  { key: 'local', label: 'IBBIEN Lokal', badge: 'Lokal', daily_limit: null, used_today: 0, remaining: null },
+  { key: 'flash', label: 'IBBIEN Flash', badge: 'Cepat', daily_limit: 30, used_today: 0, remaining: 30 },
+  { key: 'pro', label: 'IBBIEN Pro', badge: 'Cerdas', daily_limit: 10, used_today: 0, remaining: 10 },
+  { key: 'haiku', label: 'Claude Haiku 5.5', badge: 'Ringkas', daily_limit: 10, used_today: 0, remaining: 10 },
+];
 
 let activeAbortController = null;
 
@@ -10,6 +23,8 @@ const store = createStore({
     activeSessionId: null,
     activeSessionTitle: 'Percakapan Baru',
     messages: [],
+    models: DEFAULT_MODELS.map((m) => ({ ...m })),
+    selectedModel: getSelectedModel(),
     loadingSessions: false,
     loadingMessages: false,
     sending: false,
@@ -32,6 +47,12 @@ const store = createStore({
     },
     messages({ state }) {
       return state.messages;
+    },
+    models({ state }) {
+      return state.models;
+    },
+    selectedModel({ state }) {
+      return state.selectedModel;
     },
     loadingSessions({ state }) {
       return state.loadingSessions;
@@ -69,6 +90,39 @@ const store = createStore({
       state.error = '';
     },
 
+    setSelectedModel({ state }, modelKey) {
+      const saved = persistSelectedModel(modelKey);
+      state.selectedModel = saved;
+      state.error = '';
+    },
+
+    applyUsageUpdate({ state }, usage) {
+      if (!usage || !usage.model_key) return;
+      state.models = state.models.map((m) => {
+        if (m.key !== usage.model_key) return m;
+        return {
+          ...m,
+          used_today: typeof usage.used_today === 'number' ? usage.used_today : m.used_today,
+          remaining: usage.remaining !== undefined ? usage.remaining : m.remaining,
+          daily_limit: usage.daily_limit !== undefined ? usage.daily_limit : m.daily_limit,
+        };
+      });
+    },
+
+    async loadModels({ state }) {
+      try {
+        const res = await apiRequest('/models', { timeout: 15000 });
+        if (Array.isArray(res?.data) && res.data.length > 0) {
+          state.models = res.data;
+          if (!state.models.some((m) => m.key === state.selectedModel)) {
+            state.selectedModel = persistSelectedModel('local');
+          }
+        }
+      } catch {
+        // Pertahankan daftar model default bila offline
+      }
+    },
+
     reset({ state, dispatch }) {
       dispatch('stopStreaming');
       state.user = null;
@@ -76,6 +130,7 @@ const store = createStore({
       state.activeSessionId = null;
       state.activeSessionTitle = 'Percakapan Baru';
       state.messages = [];
+      state.models = DEFAULT_MODELS.map((m) => ({ ...m }));
       state.loadingSessions = false;
       state.loadingMessages = false;
       state.sending = false;
@@ -232,6 +287,7 @@ const store = createStore({
         }
       }
 
+      const modelKey = state.selectedModel || 'local';
       const tempUserId = `temp-user-${Date.now()}`;
       const tempAssistantId = `temp-assistant-${Date.now()}`;
       const optimisticUser = {
@@ -245,6 +301,7 @@ const store = createStore({
         id: tempAssistantId,
         session_id: sessionId,
         role: 'assistant',
+        model_key: modelKey,
         content: '',
         streaming: true,
         stream_tokens: 0,
@@ -259,7 +316,7 @@ const store = createStore({
 
       try {
         await apiStreamRequest(`/sessions/${sessionId}/chat/stream`, {
-          body: { message: text },
+          body: { message: text, model: modelKey },
           signal: controller.signal,
           onEvent: (evt) => {
             if (!evt || typeof evt !== 'object') return;
@@ -312,6 +369,9 @@ const store = createStore({
                   ...state.sessions.filter((item) => item.id !== evt.session.id),
                 ];
               }
+              if (evt.usage) {
+                dispatch('applyUsageUpdate', evt.usage);
+              }
             }
           },
         });
@@ -336,6 +396,9 @@ const store = createStore({
         state.messages = state.messages.filter(
           (msg) => msg.id !== tempUserId && msg.id !== tempAssistantId
         );
+        if (err?.status === 429 && err?.code === 'QUOTA_EXCEEDED') {
+          dispatch('applyUsageUpdate', { model_key: modelKey, remaining: 0 });
+        }
         state.error = err.message;
         throw err;
       } finally {

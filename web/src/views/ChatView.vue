@@ -7,6 +7,7 @@ import { useTheme } from '../composables/useTheme';
 import SessionSidebar from '../components/SessionSidebar.vue';
 import ChatBubble from '../components/ChatBubble.vue';
 import ChatInput from '../components/ChatInput.vue';
+import ModelSelector from '../components/ModelSelector.vue';
 
 const SIDEBAR_COLLAPSED_KEY = 'ibbien_ai_sidebar_collapsed';
 
@@ -130,7 +131,7 @@ function runSilentSync() {
 onMounted(async () => {
   unmounted = false;
   await authStore.fetchMe();
-  await chatStore.fetchSessions();
+  await Promise.all([chatStore.fetchSessions(), chatStore.fetchModels()]);
   scrollToBottom(true);
 
   document.addEventListener('visibilitychange', runSilentSync);
@@ -158,6 +159,7 @@ onUnmounted(() => {
       :user="authStore.user"
       :open="sidebarOpen"
       :collapsed="sidebarCollapsed"
+      :active-model-label="chatStore.activeModel?.label || 'IBBIEN Lokal'"
       @new-chat="handleNewChat"
       @select-session="handleSelectSession"
       @delete-session="handleDeleteSession"
@@ -187,6 +189,12 @@ onUnmounted(() => {
           </h2>
         </div>
         <div class="topbar-right">
+          <ModelSelector
+            :models="chatStore.models"
+            :model-value="chatStore.selectedModel"
+            :disabled="chatStore.sending"
+            @update:model-value="chatStore.setSelectedModel"
+          />
           <button
             type="button"
             class="theme-toggle-btn"
@@ -226,10 +234,33 @@ onUnmounted(() => {
               v-for="message in chatStore.messages"
               :key="message.id"
               :message="message"
+              :models="chatStore.models"
             />
           </template>
         </div>
       </section>
+
+      <div v-if="chatStore.quotaExceeded" class="quota-banner-wrap">
+        <div class="quota-banner" role="alert">
+          <span class="quota-banner-text">{{ chatStore.quotaExceeded.message }}</span>
+          <div class="quota-banner-actions">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              @click="chatStore.setSelectedModel('local')"
+            >
+              Pindah ke IBBIEN Lokal
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              @click="chatStore.clearQuotaNotice()"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      </div>
 
       <ChatInput
         ref="chatInputRef"

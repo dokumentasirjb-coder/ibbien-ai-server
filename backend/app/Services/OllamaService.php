@@ -15,8 +15,8 @@ class OllamaService
     public function __construct()
     {
         $this->baseUrl = rtrim((string) config('services.ollama.base_url', 'http://127.0.0.1:11434'), '/');
-        $this->model = (string) config('services.ollama.model', 'qwen3.5:9b');
-        $this->timeout = max((int) config('services.ollama.timeout', 0), 0);
+        $this->model = (string) config('services.ollama.model', 'qwen2.5:1.5b');
+        $this->timeout = max((int) config('services.ollama.timeout', 120), 0);
     }
 
     public function health(): array
@@ -81,6 +81,30 @@ class OllamaService
     }
 
     /**
+     * @param  array<int, array{role: string, content: string}>  $messages
+     * @return array<string, mixed>
+     */
+    private function buildPayload(array $messages, string $activeModel, bool $stream): array
+    {
+        $payload = [
+            'model' => $activeModel,
+            'messages' => $this->buildMessages($messages),
+            'keep_alive' => '10m',
+            'stream' => $stream,
+            'options' => [
+                'num_ctx' => 4096,
+            ],
+        ];
+
+        // Only pass top-level think: false for qwen3.5 models
+        if (str_contains(strtolower($activeModel), 'qwen3.5')) {
+            $payload['think'] = false;
+        }
+
+        return $payload;
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array{prompt_tokens: ?int, completion_tokens: ?int, tokens_per_second: ?float}
      */
@@ -105,23 +129,21 @@ class OllamaService
      * @param  array<int, array{role: string, content: string}>  $messages
      * @return array{content: string, prompt_tokens: ?int, completion_tokens: ?int, tokens_per_second: ?float}
      */
-    public function chatWithMeta(array $messages): array
+    public function chatWithMeta(array $messages, ?string $modelOverride = null): array
     {
         if (function_exists('set_time_limit')) {
             @set_time_limit(0);
         }
 
+        $activeModel = ($modelOverride !== null && trim($modelOverride) !== '')
+            ? trim($modelOverride)
+            : $this->model;
+
         try {
             $response = Http::connectTimeout(10)
                 ->timeout($this->timeout)
                 ->acceptJson()
-                ->post("{$this->baseUrl}/api/chat", [
-                    'model' => $this->model,
-                    'messages' => $this->buildMessages($messages),
-                    'keep_alive' => '10m',
-                    'think' => false,
-                    'stream' => false,
-                ]);
+                ->post("{$this->baseUrl}/api/chat", $this->buildPayload($messages, $activeModel, false));
         } catch (ConnectionException $e) {
             if (preg_match('/timed out|cURL error 28/i', $e->getMessage()) === 1) {
                 throw new RuntimeException('Permintaan ke server AI melewati batas waktu (timeout).', 504, $e);
@@ -157,9 +179,9 @@ class OllamaService
     /**
      * @param  array<int, array{role: string, content: string}>  $messages
      */
-    public function chat(array $messages): string
+    public function chat(array $messages, ?string $modelOverride = null): string
     {
-        return $this->chatWithMeta($messages)['content'];
+        return $this->chatWithMeta($messages, $modelOverride)['content'];
     }
 
     /**
@@ -169,19 +191,17 @@ class OllamaService
      * @param  callable(string): void  $onToken
      * @return array{content: string, aborted: bool, prompt_tokens: ?int, completion_tokens: ?int, tokens_per_second: ?float}
      */
-    public function streamChat(array $messages, callable $onToken): array
+    public function streamChat(array $messages, callable $onToken, ?string $modelOverride = null): array
     {
         if (function_exists('set_time_limit')) {
             @set_time_limit(0);
         }
 
-        $payload = json_encode([
-            'model' => $this->model,
-            'messages' => $this->buildMessages($messages),
-            'keep_alive' => '10m',
-            'think' => false,
-            'stream' => true,
-        ], JSON_UNESCAPED_UNICODE);
+        $activeModel = ($modelOverride !== null && trim($modelOverride) !== '')
+            ? trim($modelOverride)
+            : $this->model;
+
+        $payload = json_encode($this->buildPayload($messages, $activeModel, true), JSON_UNESCAPED_UNICODE);
 
         if ($payload === false) {
             throw new RuntimeException('Gagal menyusun payload permintaan ke server AI.', 503);
@@ -275,7 +295,6 @@ class OllamaService
             ];
         }
 
-        // Flush trailing JSON line if Ollama ended without newline
         $trailing = trim($buffer);
         if ($trailing !== '' && $httpStatus < 400) {
             $chunk = json_decode($trailing, true);

@@ -17,7 +17,7 @@
         <div class="login-logo">IB</div>
         <h2 style="margin: 6px 0 4px;" class="brand-heading">IBBIEN AI Mobile</h2>
         <p class="text-color-gray" style="margin: 0; font-size: 13px;">
-          Framework7 v9 Core + Cordova Android · Model <strong>qwen3.5:9b</strong>
+          Framework7 v9 Core + Cordova Android · Model <strong>${ollamaModel}</strong>
         </p>
       </div>
 
@@ -32,8 +32,8 @@
           </li>
           <li class="item-content">
             <div class="item-inner">
-              <div class="item-title">Model AI</div>
-              <div class="item-after">qwen3.5:9b</div>
+              <div class="item-title">Model AI Lokal</div>
+              <div class="item-after">${ollamaModel}</div>
             </div>
           </li>
           <li class="item-content">
@@ -81,7 +81,7 @@
           </li>
           <li class="item-content">
             <div class="item-inner">
-              <div class="item-title">Ollama (qwen3.5:9b)</div>
+              <div class="item-title">Ollama (${ollamaModel})</div>
               <div class="item-after">
                 <span class="status-pill ${statusClass(health.ollama)}">${health.ollamaLabel}</span>
               </div>
@@ -116,6 +116,7 @@
     let liveClock = waktu_sekarang();
     let apiUrl = getApiUrl();
     let currentTheme = getTheme();
+    let ollamaModel = 'qwen2.5:1.5b';
     let checking = false;
     let clockTimer = null;
 
@@ -151,6 +152,9 @@
 
       try {
         const res = await apiRequest('/health', { auth: false, timeout: 10000 });
+        if (res?.ollama?.model) {
+          ollamaModel = res.ollama.model;
+        }
         const ollamaOk = Boolean(res?.ollama?.ok);
         health = {
           laravel: res?.laravel === 'ok' ? 'ok' : 'error',

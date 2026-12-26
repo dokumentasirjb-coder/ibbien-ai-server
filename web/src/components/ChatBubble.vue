@@ -8,10 +8,28 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  models: {
+    type: Array,
+    default: () => [],
+  },
 });
+
+const MODEL_LABELS = {
+  local: 'IBBIEN Lokal',
+  flash: 'IBBIEN Flash',
+  pro: 'IBBIEN Pro',
+  haiku: 'Claude Haiku 5.5',
+};
 
 const isUser = computed(() => props.message.role === 'user');
 const isStreaming = computed(() => Boolean(props.message.streaming));
+
+const modelBadge = computed(() => {
+  if (isUser.value) return '';
+  const key = props.message.model_key || 'local';
+  const found = props.models.find((m) => m.key === key);
+  return found?.label || MODEL_LABELS[key] || key;
+});
 
 const renderedMarkdown = computed(() => {
   const rawHtml = marked.parse(props.message.content || '', {
@@ -64,7 +82,10 @@ const tokenTooltip = computed(() => {
 <template>
   <div class="bubble-row" :class="isUser ? 'user' : 'assistant'">
     <article class="bubble" :class="isUser ? 'user' : 'assistant'">
-      <div class="bubble-role">{{ isUser ? 'Anda' : 'IBBIEN AI' }}</div>
+      <div class="bubble-role">
+        <span>{{ isUser ? 'Anda' : 'IBBIEN AI' }}</span>
+        <span v-if="!isUser && modelBadge" class="bubble-model-badge">{{ modelBadge }}</span>
+      </div>
 
       <div v-if="isUser" class="bubble-plain">{{ message.content }}</div>
 

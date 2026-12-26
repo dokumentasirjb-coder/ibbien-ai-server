@@ -190,7 +190,52 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 72%;
+  max-width: 50%;
+}
+
+.model-picker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(82, 115, 148, 0.18);
+  color: var(--text-main);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mobile-quota-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-bg);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-bubble-sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.82;
+  margin-bottom: 3px;
+}
+
+.bubble-model-badge {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(82, 115, 148, 0.16);
+  border: 1px solid var(--card-border);
+  color: var(--text-muted);
 }
 
 .chat-messages-list {

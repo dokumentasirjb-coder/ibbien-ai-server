@@ -13,6 +13,7 @@ class ChatMessage extends Model
     protected $fillable = [
         'session_id',
         'role',
+        'model_key',
         'content',
         'prompt_tokens',
         'completion_tokens',

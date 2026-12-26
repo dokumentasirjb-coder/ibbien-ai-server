@@ -2,7 +2,27 @@ const API_URL_KEY = 'uas_ai_api_url';
 const TOKEN_KEY = 'uas_ai_token';
 const USER_KEY = 'uas_ai_user';
 const THEME_KEY = 'ibbien_ai_theme';
+const SELECTED_MODEL_KEY = 'ibbien_ai_selected_model';
 const DEFAULT_API_URL = 'http://127.0.0.1:8000/api';
+
+export function getSelectedModel() {
+  try {
+    const saved = localStorage.getItem(SELECTED_MODEL_KEY);
+    return ['local', 'flash', 'pro', 'haiku'].includes(saved) ? saved : 'local';
+  } catch {
+    return 'local';
+  }
+}
+
+export function setSelectedModel(modelKey) {
+  const valid = ['local', 'flash', 'pro', 'haiku'].includes(modelKey) ? modelKey : 'local';
+  try {
+    localStorage.setItem(SELECTED_MODEL_KEY, valid);
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+  return valid;
+}
 
 export function getTheme() {
   try {
@@ -308,14 +328,17 @@ export async function apiStreamRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     let errMessage = `Permintaan gagal (HTTP ${response.status}).`;
+    let errCode = null;
     try {
       const errData = await response.json();
       if (errData?.message) errMessage = errData.message;
+      if (errData?.code) errCode = errData.code;
     } catch {
       // Abaikan jika respons bukan JSON
     }
     const error = new Error(errMessage);
     error.status = response.status;
+    error.code = errCode;
     throw error;
   }
 

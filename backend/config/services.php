@@ -33,8 +33,14 @@ return [
 
     'ollama' => [
         'base_url' => rtrim(env('OLLAMA_BASE_URL', 'http://127.0.0.1:11434'), '/'),
-        'model' => env('OLLAMA_MODEL', 'qwen3.5:9b'),
-        'timeout' => (int) env('OLLAMA_TIMEOUT', 0),
+        'model' => env('OLLAMA_MODEL', 'qwen2.5:1.5b'),
+        'timeout' => (int) env('OLLAMA_TIMEOUT', 120),
+    ],
+
+    'cloud_ai' => [
+        'base_url' => rtrim((string) env('CLOUD_AI_BASE_URL', ''), '/'),
+        'api_key' => (string) env('CLOUD_AI_API_KEY', ''),
+        'timeout' => (int) env('CLOUD_AI_TIMEOUT', 120),
     ],
 
 ];

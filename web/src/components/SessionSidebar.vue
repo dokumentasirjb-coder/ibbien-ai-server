@@ -26,6 +26,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  activeModelLabel: {
+    type: String,
+    default: 'IBBIEN Lokal',
+  },
 });
 
 const emit = defineEmits(['new-chat', 'select-session', 'delete-session', 'logout', 'close', 'toggle-collapse']);
@@ -67,7 +71,7 @@ function handleDelete(session) {
     <div class="sidebar-header">
       <div>
         <h1 class="sidebar-brand-title">IBBIEN AI</h1>
-        <p class="sidebar-brand-sub">Model: qwen3.5:9b</p>
+        <p class="sidebar-brand-sub">{{ activeModelLabel }}</p>
       </div>
       <div class="sidebar-header-actions">
         <button

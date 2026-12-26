@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AiRouterService;
 use App\Services\OllamaService;
+use App\Services\OpenAiCompatibleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ChatMessageController extends Controller
 {
-    public function health(OllamaService $ollama): JsonResponse
+    public function health(OllamaService $ollama, OpenAiCompatibleService $cloudAi): JsonResponse
     {
         $databaseStatus = 'ok';
 
@@ -30,7 +33,17 @@ class ChatMessageController extends Controller
             'laravel' => 'ok',
             'database' => $databaseStatus,
             'ollama' => $ollamaHealth,
+            'cloud_ai' => [
+                'configured' => $cloudAi->isConfigured(),
+            ],
             'timestamp' => now()->toIso8601String(),
+        ]);
+    }
+
+    public function models(Request $request, AiRouterService $aiRouter): JsonResponse
+    {
+        return response()->json([
+            'data' => $aiRouter->getModelsForUser($request->user()),
         ]);
     }
 
@@ -48,23 +61,32 @@ class ChatMessageController extends Controller
         ]);
     }
 
-    public function chat(Request $request, int $id, OllamaService $ollama): JsonResponse
+    public function chat(Request $request, int $id, AiRouterService $aiRouter): JsonResponse
     {
         $session = $request->user()->chatSessions()->findOrFail($id);
+        $validModels = array_keys(config('ai_models', ['local' => []]));
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:10000'],
+            'model' => ['nullable', 'string', Rule::in($validModels)],
         ], [
             'message.required' => 'Pesan tidak boleh kosong.',
             'message.max' => 'Pesan terlalu panjang (maksimal 10.000 karakter).',
+            'model.in' => 'Model AI yang dipilih tidak valid.',
         ]);
 
         $text = trim($validated['message']);
+        $modelKey = $validated['model'] ?? 'local';
 
         if ($text === '') {
             return response()->json([
                 'message' => 'Pesan tidak boleh kosong.',
             ], 422);
+        }
+
+        $quotaError = $aiRouter->checkQuota($request->user(), $modelKey);
+        if ($quotaError !== null) {
+            return response()->json($quotaError, 429);
         }
 
         $userMessage = $session->messages()->create([
@@ -85,7 +107,7 @@ class ChatMessageController extends Controller
             ->all();
 
         try {
-            $result = $ollama->chatWithMeta($context);
+            $result = $aiRouter->chat($modelKey, $context);
         } catch (RuntimeException $e) {
             $userMessage->delete();
             $statusCode = $e->getCode() === 504 ? 504 : 503;
@@ -97,11 +119,14 @@ class ChatMessageController extends Controller
 
         $assistantMessage = $session->messages()->create([
             'role' => 'assistant',
+            'model_key' => $modelKey,
             'content' => $result['content'],
             'prompt_tokens' => $result['prompt_tokens'],
             'completion_tokens' => $result['completion_tokens'],
             'tokens_per_second' => $result['tokens_per_second'],
         ]);
+
+        $usage = $aiRouter->incrementUsage($request->user(), $modelKey);
 
         if ($session->title === 'Percakapan Baru') {
             $normalizedTitle = preg_replace('/\s+/', ' ', $text) ?? $text;
@@ -117,27 +142,39 @@ class ChatMessageController extends Controller
             'session' => $session,
             'user_message' => $userMessage,
             'assistant_message' => $assistantMessage,
+            'usage' => $usage,
         ]);
     }
 
-    public function stream(Request $request, int $id, OllamaService $ollama): JsonResponse|StreamedResponse
+    public function stream(Request $request, int $id, AiRouterService $aiRouter): JsonResponse|StreamedResponse
     {
         $session = $request->user()->chatSessions()->findOrFail($id);
+        $validModels = array_keys(config('ai_models', ['local' => []]));
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:10000'],
+            'model' => ['nullable', 'string', Rule::in($validModels)],
         ], [
             'message.required' => 'Pesan tidak boleh kosong.',
             'message.max' => 'Pesan terlalu panjang (maksimal 10.000 karakter).',
+            'model.in' => 'Model AI yang dipilih tidak valid.',
         ]);
 
         $text = trim($validated['message']);
+        $modelKey = $validated['model'] ?? 'local';
 
         if ($text === '') {
             return response()->json([
                 'message' => 'Pesan tidak boleh kosong.',
             ], 422);
         }
+
+        $quotaError = $aiRouter->checkQuota($request->user(), $modelKey);
+        if ($quotaError !== null) {
+            return response()->json($quotaError, 429);
+        }
+
+        $user = $request->user();
 
         $userMessage = $session->messages()->create([
             'role' => 'user',
@@ -156,7 +193,7 @@ class ChatMessageController extends Controller
             ])
             ->all();
 
-        return response()->stream(function () use ($session, $userMessage, $context, $text, $ollama) {
+        return response()->stream(function () use ($user, $session, $userMessage, $context, $text, $modelKey, $aiRouter) {
             if (function_exists('set_time_limit')) {
                 @set_time_limit(0);
             }
@@ -182,7 +219,7 @@ class ChatMessageController extends Controller
             $tokenCount = 0;
 
             try {
-                $result = $ollama->streamChat($context, function (string $delta) use (&$tokenCount, $sendEvent): void {
+                $result = $aiRouter->streamChat($modelKey, $context, function (string $delta) use (&$tokenCount, $sendEvent): void {
                     $tokenCount++;
                     $sendEvent([
                         'type' => 'token',
@@ -210,11 +247,13 @@ class ChatMessageController extends Controller
                 if ($result['content'] !== '') {
                     $session->messages()->create([
                         'role' => 'assistant',
+                        'model_key' => $modelKey,
                         'content' => $result['content'],
                         'prompt_tokens' => $result['prompt_tokens'],
                         'completion_tokens' => $tokenCount > 0 ? $tokenCount : $result['completion_tokens'],
                         'tokens_per_second' => $result['tokens_per_second'],
                     ]);
+                    $aiRouter->incrementUsage($user, $modelKey);
                     if ($session->title === 'Percakapan Baru') {
                         $normalizedTitle = preg_replace('/\s+/', ' ', $text) ?? $text;
                         $session->title = mb_substr($normalizedTitle, 0, 40);
@@ -230,11 +269,14 @@ class ChatMessageController extends Controller
 
             $assistantMessage = $session->messages()->create([
                 'role' => 'assistant',
+                'model_key' => $modelKey,
                 'content' => $result['content'],
                 'prompt_tokens' => $result['prompt_tokens'],
                 'completion_tokens' => $result['completion_tokens'],
                 'tokens_per_second' => $result['tokens_per_second'],
             ]);
+
+            $usage = $aiRouter->incrementUsage($user, $modelKey);
 
             if ($session->title === 'Percakapan Baru') {
                 $normalizedTitle = preg_replace('/\s+/', ' ', $text) ?? $text;
@@ -251,6 +293,7 @@ class ChatMessageController extends Controller
                 'session' => $session,
                 'user_message' => $userMessage,
                 'assistant_message' => $assistantMessage,
+                'usage' => $usage,
             ]);
         }, 200, [
             'Content-Type' => 'text/event-stream; charset=UTF-8',

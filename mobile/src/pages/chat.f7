@@ -20,7 +20,11 @@
     <div class="page-content chat-page-content" id="chat-scroll-area">
       <div class="chat-session-banner">
         <strong>${activeSessionTitle}</strong>
-        <span>${messages.length} pesan</span>
+        <button type="button" class="model-picker-pill" @click=${openModelPicker}>
+          <span>${activeModelLabel()}</span>
+          <span class="mobile-quota-tag">${activeModelQuota()}</span>
+          <i class="f7-icons" style="font-size: 13px;">chevron_down</i>
+        </button>
       </div>
 
       ${errorMsg
@@ -50,7 +54,12 @@
         ${messages.map((msg) => $h`
           <div class="chat-bubble-row ${msg.role === 'user' ? 'user' : 'assistant'}">
             <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'assistant'}">
-              <div class="chat-bubble-sender">${msg.role === 'user' ? 'Anda' : 'IBBIEN AI'}</div>
+              <div class="chat-bubble-sender">
+                <span>${msg.role === 'user' ? 'Anda' : 'IBBIEN AI'}</span>
+                ${msg.role === 'assistant'
+                  ? $h`<span class="bubble-model-badge">${modelLabelForKey(msg.model_key)}</span>`
+                  : ''}
+              </div>
               ${msg.role === 'user'
                 ? $h`<div class="chat-bubble-body" style="white-space: pre-wrap;">${msg.content}</div>`
                 : msg.streaming && !msg.content
@@ -117,12 +126,58 @@
   export default (props, { $f7, $store, $on, $update }) => {
     let activeSessionTitle = $store.getters.activeSessionTitle.value || 'Percakapan Baru';
     let messages = $store.getters.messages.value || [];
+    let models = $store.getters.models.value || [];
+    let selectedModel = $store.getters.selectedModel.value || 'local';
     let loadingMessages = $store.getters.loadingMessages.value || false;
     let sending = $store.getters.sending.value || false;
     let errorMsg = $store.getters.error.value || '';
     let draft = '';
     let pollTimer = null;
     let isAlive = true;
+
+    const getModelObj = (key) => models.find((m) => m.key === key) || models[0];
+    const formatQuota = (m) => {
+      if (!m || m.daily_limit === null || m.remaining === null) return '∞';
+      return `${m.remaining}/${m.daily_limit}`;
+    };
+    const activeModelLabel = () => getModelObj(selectedModel)?.label || 'IBBIEN Lokal';
+    const activeModelQuota = () => formatQuota(getModelObj(selectedModel));
+    const modelLabelForKey = (key) => {
+      const k = key || 'local';
+      const found = models.find((m) => m.key === k);
+      if (found) return found.label;
+      const fallback = {
+        local: 'IBBIEN Lokal',
+        flash: 'IBBIEN Flash',
+        pro: 'IBBIEN Pro',
+        haiku: 'Claude Haiku 5.5',
+      };
+      return fallback[k] || k;
+    };
+
+    const openModelPicker = () => {
+      if (sending) return;
+      const buttons = models.map((m) => {
+        const isCurrent = m.key === selectedModel;
+        const quota = formatQuota(m);
+        return {
+          text: `${isCurrent ? '✓ ' : ''}${m.label} (${quota})`,
+          bold: isCurrent,
+          onClick: () => {
+            $store.dispatch('setSelectedModel', m.key);
+            $f7.toast.show({ text: `Model aktif: ${m.label}`, closeTimeout: 1600 });
+          },
+        };
+      });
+
+      const actions = $f7.actions.create({
+        buttons: [
+          [{ text: 'Pilih Model AI', label: true }, ...buttons],
+          [{ text: 'Batal', color: 'red' }],
+        ],
+      });
+      actions.open();
+    };
 
     const scrollBottom = (force = true) => {
       window.setTimeout(() => {
@@ -135,6 +190,14 @@
       }, 40);
     };
 
+    const onModelsUpdated = (val) => {
+      models = Array.isArray(val) ? val : [];
+      $update();
+    };
+    const onSelectedModelUpdated = (val) => {
+      selectedModel = val || 'local';
+      $update();
+    };
     const onTitleUpdated = (val) => {
       activeSessionTitle = val || 'Percakapan Baru';
       $update();
@@ -202,7 +265,27 @@
       try {
         await $store.dispatch('sendMessage', text);
       } catch (err) {
-        $f7.toast.show({ text: err.message, closeTimeout: 3000 });
+        if (err?.status === 429 && err?.code === 'QUOTA_EXCEEDED') {
+          $f7.dialog.create({
+            title: 'Kuota Harian Habis',
+            text: err.message,
+            buttons: [
+              {
+                text: 'Tutup',
+              },
+              {
+                text: 'IBBIEN Lokal',
+                bold: true,
+                onClick: () => {
+                  $store.dispatch('setSelectedModel', 'local');
+                  $f7.toast.show({ text: 'Beralih ke IBBIEN Lokal.', closeTimeout: 1800 });
+                },
+              },
+            ],
+          }).open();
+        } else {
+          $f7.toast.show({ text: err.message, closeTimeout: 3000 });
+        }
       }
     };
 
@@ -254,9 +337,15 @@
       isAlive = true;
       $store.getters.activeSessionTitle.onUpdated(onTitleUpdated);
       $store.getters.messages.onUpdated(onMessagesUpdated);
+      $store.getters.models.onUpdated(onModelsUpdated);
+      $store.getters.selectedModel.onUpdated(onSelectedModelUpdated);
       $store.getters.loadingMessages.onUpdated(onLoadingUpdated);
       $store.getters.sending.onUpdated(onSendingUpdated);
       $store.getters.error.onUpdated(onErrorUpdated);
+
+      if (getToken()) {
+        $store.dispatch('loadModels').catch(() => {});
+      }
 
       document.addEventListener('visibilitychange', runSilentSync);
       window.addEventListener('focus', runSilentSync);

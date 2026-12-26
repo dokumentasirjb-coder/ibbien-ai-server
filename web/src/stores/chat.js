@@ -2,10 +2,74 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import api, { API_BASE_URL, TOKEN_KEY, triggerUnauthorized } from '../api/axios';
 
+const SELECTED_MODEL_KEY = 'ibbien_ai_selected_model';
+
+const DEFAULT_MODELS = [
+  {
+    key: 'local',
+    label: 'IBBIEN Lokal',
+    provider: 'ollama',
+    model_id: 'qwen2.5:1.5b',
+    badge: 'Lokal',
+    description: 'Server AI lokal self-hosted, tanpa batas harian.',
+    daily_limit: null,
+    used_today: 0,
+    remaining: null,
+  },
+  {
+    key: 'flash',
+    label: 'IBBIEN Flash',
+    provider: 'openai_compatible',
+    model_id: 'qwen3.7-flash',
+    badge: 'Cepat',
+    description: 'Respons cepat untuk kebutuhan harian.',
+    daily_limit: 30,
+    used_today: 0,
+    remaining: 30,
+  },
+  {
+    key: 'pro',
+    label: 'IBBIEN Pro',
+    provider: 'openai_compatible',
+    model_id: 'qwen4-35b-a3b',
+    badge: 'Cerdas',
+    description: 'Penalaran mendalam untuk tugas kompleks.',
+    daily_limit: 10,
+    used_today: 0,
+    remaining: 10,
+  },
+  {
+    key: 'haiku',
+    label: 'Claude Haiku 5.5',
+    provider: 'openai_compatible',
+    model_id: 'claude-haiku-5-5',
+    badge: 'Ringkas',
+    description: 'Cepat, rapi, dan akurat untuk coding & tulisan.',
+    daily_limit: 10,
+    used_today: 0,
+    remaining: 10,
+  },
+];
+
+function readStoredModel() {
+  try {
+    const saved = localStorage.getItem(SELECTED_MODEL_KEY);
+    if (saved && DEFAULT_MODELS.some((m) => m.key === saved)) {
+      return saved;
+    }
+  } catch {
+    // Abaikan jika localStorage tidak tersedia
+  }
+  return 'local';
+}
+
 export const useChatStore = defineStore('chat', () => {
   const sessions = ref([]);
   const activeSessionId = ref(null);
   const messages = ref([]);
+  const models = ref(DEFAULT_MODELS.map((m) => ({ ...m })));
+  const selectedModel = ref(readStoredModel());
+  const quotaExceeded = ref(null);
   const loadingSessions = ref(false);
   const loadingMessages = ref(false);
   const sending = ref(false);
@@ -17,6 +81,54 @@ export const useChatStore = defineStore('chat', () => {
   const activeSession = computed(
     () => sessions.value.find((item) => item.id === activeSessionId.value) || null
   );
+
+  const activeModel = computed(
+    () => models.value.find((item) => item.key === selectedModel.value) || models.value[0]
+  );
+
+  function setSelectedModel(modelKey) {
+    if (!models.value.some((m) => m.key === modelKey)) return;
+    selectedModel.value = modelKey;
+    quotaExceeded.value = null;
+    error.value = '';
+    try {
+      localStorage.setItem(SELECTED_MODEL_KEY, modelKey);
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+  }
+
+  function clearQuotaNotice() {
+    quotaExceeded.value = null;
+  }
+
+  function applyUsageUpdate(usage) {
+    if (!usage || !usage.model_key) return;
+    models.value = models.value.map((model) => {
+      if (model.key !== usage.model_key) return model;
+      return {
+        ...model,
+        used_today: typeof usage.used_today === 'number' ? usage.used_today : model.used_today,
+        remaining: usage.remaining !== undefined ? usage.remaining : model.remaining,
+        daily_limit: usage.daily_limit !== undefined ? usage.daily_limit : model.daily_limit,
+      };
+    });
+  }
+
+  async function fetchModels() {
+    try {
+      const { data } = await api.get('/models');
+      if (Array.isArray(data?.data) && data.data.length > 0) {
+        models.value = data.data;
+        if (!models.value.some((m) => m.key === selectedModel.value)) {
+          setSelectedModel('local');
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   function upsertSessionToTop(session) {
     if (!session) return;
@@ -199,7 +311,9 @@ export const useChatStore = defineStore('chat', () => {
     if (!text || sending.value) return false;
 
     error.value = '';
+    quotaExceeded.value = null;
     sending.value = true;
+    const modelKey = selectedModel.value || 'local';
 
     let sessionId = activeSessionId.value;
     if (!sessionId) {
@@ -224,6 +338,7 @@ export const useChatStore = defineStore('chat', () => {
       id: tempAssistantId,
       session_id: sessionId,
       role: 'assistant',
+      model_key: modelKey,
       content: '',
       streaming: true,
       stream_tokens: 0,
@@ -245,7 +360,7 @@ export const useChatStore = defineStore('chat', () => {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'ngrok-skip-browser-warning': 'true',
         },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, model: modelKey }),
         signal: controller.signal,
       });
 
@@ -256,11 +371,27 @@ export const useChatStore = defineStore('chat', () => {
 
       if (!response.ok) {
         let errMessage = 'Gagal mengirim pesan ke server AI.';
+        let errCode = null;
         try {
           const errData = await response.json();
           if (errData?.message) errMessage = errData.message;
+          if (errData?.code) errCode = errData.code;
         } catch {
           // Abaikan error parsing body non-JSON
+        }
+        if (response.status === 429 && errCode === 'QUOTA_EXCEEDED') {
+          quotaExceeded.value = {
+            model: modelKey,
+            message: errMessage,
+          };
+          applyUsageUpdate({
+            model_key: modelKey,
+            remaining: 0,
+          });
+          messages.value = messages.value.filter(
+            (msg) => msg.id !== tempUserId && msg.id !== tempAssistantId
+          );
+          return false;
         }
         throw new Error(errMessage);
       }
@@ -322,6 +453,9 @@ export const useChatStore = defineStore('chat', () => {
           }
           if (evt.session) {
             upsertSessionToTop(evt.session);
+          }
+          if (evt.usage) {
+            applyUsageUpdate(evt.usage);
           }
           lastSyncedAt.value = new Date();
         }
@@ -415,6 +549,8 @@ export const useChatStore = defineStore('chat', () => {
     sessions.value = [];
     activeSessionId.value = null;
     messages.value = [];
+    models.value = DEFAULT_MODELS.map((m) => ({ ...m }));
+    quotaExceeded.value = null;
     loadingSessions.value = false;
     loadingMessages.value = false;
     sending.value = false;
@@ -428,12 +564,20 @@ export const useChatStore = defineStore('chat', () => {
     activeSessionId,
     activeSession,
     messages,
+    models,
+    selectedModel,
+    activeModel,
+    quotaExceeded,
     loadingSessions,
     loadingMessages,
     sending,
     syncing,
     error,
     lastSyncedAt,
+    fetchModels,
+    setSelectedModel,
+    clearQuotaNotice,
+    applyUsageUpdate,
     fetchSessions,
     selectSession,
     startNewChat,
