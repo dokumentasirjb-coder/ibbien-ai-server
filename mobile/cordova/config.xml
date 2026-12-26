@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="id.ac.uasaichat" version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+    <name>UAS AI Chat</name>
+    <description>
+        Aplikasi AI Chat lintas platform (Framework7 v9 Core + Cordova Android) terhubung ke Laravel API dan Ollama qwen3.5:9b.
+    </description>
+    <author email="admin@uasaichat.local" href="https://uasaichat.local">
+        Tim UAS AI Chat
+    </author>
+    <content src="index.html" />
+    <access origin="*" />
+    <allow-intent href="http://*/*" />
+    <allow-intent href="https://*/*" />
+    <platform name="android">
+        <preference name="AndroidInsecureFileModeEnabled" value="true" />
+        <preference name="Scheme" value="https" />
+        <preference name="Hostname" value="localhost" />
+        <preference name="StatusBarBackgroundColor" value="#34495e" />
+        <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application">
+            <application android:usesCleartextTraffic="true" />
+        </edit-config>
+    </platform>
+</widget>

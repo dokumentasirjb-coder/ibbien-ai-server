@@ -1,0 +1,240 @@
+<template>
+  <div class="page" data-name="tentang">
+    <div class="navbar warna_dasar_sistem">
+      <div class="navbar-bg"></div>
+      <div class="navbar-inner">
+        <div class="left">
+          <a href="#" class="link icon-only panel-open" data-panel="left" aria-label="Menu">
+            <i class="icon f7-icons">ellipsis_vertical</i>
+          </a>
+        </div>
+        <div class="title">Tentang</div>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div class="block block-strong inset text-align-center">
+        <div class="login-logo">IB</div>
+        <h2 style="margin: 6px 0 4px;" class="brand-heading">IBBIEN AI Mobile</h2>
+        <p class="text-color-gray" style="margin: 0; font-size: 13px;">
+          Framework7 v9 Core + Cordova Android · Model <strong>qwen3.5:9b</strong>
+        </p>
+      </div>
+
+      <div class="block-title">Informasi Waktu &amp; Aplikasi</div>
+      <div class="list inset">
+        <ul>
+          <li class="item-content">
+            <div class="item-inner">
+              <div class="item-title">Waktu Sekarang</div>
+              <div class="item-after" style="font-size: 12px;">${liveClock}</div>
+            </div>
+          </li>
+          <li class="item-content">
+            <div class="item-inner">
+              <div class="item-title">Model AI</div>
+              <div class="item-after">qwen3.5:9b</div>
+            </div>
+          </li>
+          <li class="item-content">
+            <div class="item-inner">
+              <div class="item-title">URL API Aktif</div>
+              <div class="item-after" style="font-size: 11px; max-width: 58%; overflow: hidden; text-overflow: ellipsis;">
+                ${apiUrl}
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="block" style="display: flex; gap: 10px;">
+        <button type="button" class="button button-outline" style="flex: 1;" @click=${handleAturUrlApi}>
+          <i class="f7-icons" style="font-size: 18px; margin-right: 6px;">link_circle_fill</i>
+          Atur URL API
+        </button>
+        <button type="button" class="button button-outline" style="flex: 1;" @click=${handleToggleTheme}>
+          <i class="f7-icons" style="font-size: 18px; margin-right: 6px;">
+            ${currentTheme === 'dark' ? 'sun_max_fill' : 'moon_fill'}
+          </i>
+          ${currentTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+        </button>
+      </div>
+
+      <div class="block-title">Status Server Live (/api/health)</div>
+      <div class="list inset">
+        <ul>
+          <li class="item-content">
+            <div class="item-inner">
+              <div class="item-title">Laravel API</div>
+              <div class="item-after">
+                <span class="status-pill ${statusClass(health.laravel)}">${health.laravelLabel}</span>
+              </div>
+            </div>
+          </li>
+          <li class="item-content">
+            <div class="item-inner">
+              <div class="item-title">Database MySQL</div>
+              <div class="item-after">
+                <span class="status-pill ${statusClass(health.database)}">${health.databaseLabel}</span>
+              </div>
+            </div>
+          </li>
+          <li class="item-content">
+            <div class="item-inner">
+              <div class="item-title">Ollama (qwen3.5:9b)</div>
+              <div class="item-after">
+                <span class="status-pill ${statusClass(health.ollama)}">${health.ollamaLabel}</span>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      ${health.message
+        ? $h`<div class="block-footer">${health.message}</div>`
+        : ''}
+
+      <div class="block">
+        <button
+          type="button"
+          class="button button-fill btn-warna-dasar"
+          disabled=${checking}
+          @click=${checkHealth}
+        >
+          ${checking ? 'Memeriksa Server...' : 'Cek Ulang Status'}
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+  import $ from 'dom7';
+  import { apiRequest, getApiUrl, getTheme, setApiUrl, toggleTheme, waktu_sekarang } from '../js/function.js';
+
+  export default (props, { $f7, $on, $update }) => {
+    let liveClock = waktu_sekarang();
+    let apiUrl = getApiUrl();
+    let currentTheme = getTheme();
+    let checking = false;
+    let clockTimer = null;
+
+    let health = {
+      laravel: 'loading',
+      laravelLabel: 'Belum dicek',
+      database: 'loading',
+      databaseLabel: 'Belum dicek',
+      ollama: 'loading',
+      ollamaLabel: 'Belum dicek',
+      message: '',
+    };
+
+    const statusClass = (state) => {
+      if (state === 'ok') return 'ok';
+      if (state === 'error') return 'error';
+      return 'loading';
+    };
+
+    const checkHealth = async () => {
+      if (checking) return;
+      checking = true;
+      health = {
+        laravel: 'loading',
+        laravelLabel: 'Mengecek...',
+        database: 'loading',
+        databaseLabel: 'Mengecek...',
+        ollama: 'loading',
+        ollamaLabel: 'Mengecek...',
+        message: '',
+      };
+      $update();
+
+      try {
+        const res = await apiRequest('/health', { auth: false, timeout: 10000 });
+        const ollamaOk = Boolean(res?.ollama?.ok);
+        health = {
+          laravel: res?.laravel === 'ok' ? 'ok' : 'error',
+          laravelLabel: res?.laravel === 'ok' ? 'Online' : 'Gangguan',
+          database: res?.database === 'ok' ? 'ok' : 'error',
+          databaseLabel: res?.database === 'ok' ? 'Terhubung' : 'Error',
+          ollama: ollamaOk ? 'ok' : 'error',
+          ollamaLabel: ollamaOk
+            ? (res?.ollama?.model_available ? 'Siap' : 'Model kurang')
+            : 'Offline',
+          message: res?.ollama?.message || '',
+        };
+      } catch (err) {
+        health = {
+          laravel: 'error',
+          laravelLabel: 'Offline',
+          database: 'error',
+          databaseLabel: 'Offline',
+          ollama: 'error',
+          ollamaLabel: 'Offline',
+          message: err.message,
+        };
+      } finally {
+        checking = false;
+        $update();
+      }
+    };
+
+    const handleToggleTheme = () => {
+      currentTheme = toggleTheme();
+      $update();
+    };
+
+    const handleAturUrlApi = () => {
+      $f7.dialog.prompt(
+        'Masukkan URL API Laravel (contoh: https://xxx.trycloudflare.com/api):',
+        'Atur URL API',
+        (value) => {
+          apiUrl = setApiUrl(value);
+          window.dispatchEvent(new CustomEvent('uas:api-url-updated', { detail: apiUrl }));
+          $f7.toast.show({ text: `URL API disimpan: ${apiUrl}`, closeTimeout: 2500 });
+          $update();
+          checkHealth();
+        },
+        null,
+        getApiUrl()
+      );
+    };
+
+    const onApiUrlUpdated = (event) => {
+      apiUrl = event.detail || getApiUrl();
+      $update();
+    };
+
+    const onThemeUpdated = (event) => {
+      currentTheme = event.detail || getTheme();
+      $update();
+    };
+
+    const onTabShow = () => {
+      apiUrl = getApiUrl();
+      checkHealth();
+    };
+
+    $on('pageInit', () => {
+      window.addEventListener('uas:api-url-updated', onApiUrlUpdated);
+      window.addEventListener('ibbien:theme-updated', onThemeUpdated);
+      $('#view-tentang').on('tab:show', onTabShow);
+      clockTimer = window.setInterval(() => {
+        liveClock = waktu_sekarang();
+        $update();
+      }, 1000);
+    });
+
+    $on('pageBeforeRemove', () => {
+      window.removeEventListener('uas:api-url-updated', onApiUrlUpdated);
+      window.removeEventListener('ibbien:theme-updated', onThemeUpdated);
+      $('#view-tentang').off('tab:show', onTabShow);
+      if (clockTimer) {
+        window.clearInterval(clockTimer);
+        clockTimer = null;
+      }
+    });
+
+    return $render;
+  };
+</script>

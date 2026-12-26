@@ -1,0 +1,192 @@
+<template>
+  <div class="page" data-name="riwayat">
+    <div class="navbar warna_dasar_sistem">
+      <div class="navbar-bg"></div>
+      <div class="navbar-inner">
+        <div class="left">
+          <a href="#" class="link icon-only panel-open" data-panel="left" aria-label="Menu">
+            <i class="icon f7-icons">ellipsis_vertical</i>
+          </a>
+        </div>
+        <div class="title">Riwayat</div>
+        <div class="right">
+          <a href="#" class="link icon-only" @click=${handleCreateSession} aria-label="Sesi Baru">
+            <i class="icon f7-icons">plus</i>
+          </a>
+          <a href="#" class="link icon-only" @click=${handleRefresh} aria-label="Refresh">
+            <i class="icon f7-icons">arrow_2_circlepath</i>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-content">
+      <div class="block-title">Daftar Sesi Percakapan (${sessions.length})</div>
+
+      ${errorMsg
+        ? $h`<div class="block"><div class="login-error">${errorMsg}</div></div>`
+        : ''}
+
+      ${loading && sessions.length === 0
+        ? $h`
+            <div class="list media-list no-hairlines-md inset">
+              <ul>
+                ${[1, 2, 3, 4].map(() => $h`
+                  <li>
+                    <div class="item-content skeleton-text skeleton-effect-wave">
+                      <div class="item-media">
+                        <div class="skeleton-block" style="width: 36px; height: 36px; border-radius: 10px;"></div>
+                      </div>
+                      <div class="item-inner">
+                        <div class="item-title-row">
+                          <div class="item-title">Judul Percakapan Sedang Dimuat</div>
+                        </div>
+                        <div class="item-subtitle">12 pesan · 26 Des 14:00</div>
+                      </div>
+                    </div>
+                  </li>
+                `)}
+              </ul>
+            </div>
+          `
+        : sessions.length === 0
+          ? $h`
+              <div class="block block-strong inset text-align-center">
+                <i class="f7-icons text-color-gray" style="font-size: 40px;">chat_bubble_text</i>
+                <p class="text-color-gray">
+                  Belum ada riwayat percakapan. Tekan tombol <strong>+</strong> di atas untuk membuat
+                  sesi baru.
+                </p>
+              </div>
+            `
+          : $h`
+              <div class="list media-list inset">
+                <ul>
+                  ${sessions.map((session) => $h`
+                    <li class="${session.id === activeSessionId ? 'session-row-active' : ''}">
+                      <a href="#" class="item-link item-content" @click=${(e) => handleOpenSession(e, session)}>
+                        <div class="item-media">
+                          <i class="f7-icons" style="color: #34495e; font-size: 28px;">
+                            ${session.id === activeSessionId ? 'chat_bubble_2_fill' : 'chat_bubble_2'}
+                          </i>
+                        </div>
+                        <div class="item-inner">
+                          <div class="item-title-row">
+                            <div class="item-title">${session.title || 'Percakapan Baru'}</div>
+                            <div class="item-after">
+                              <span
+                                class="button button-small color-red"
+                                style="min-width: auto; padding: 0 6px;"
+                                @click=${(e) => handleDeleteSession(e, session)}
+                              >
+                                <i class="f7-icons" style="font-size: 18px;">trash</i>
+                              </span>
+                            </div>
+                          </div>
+                          <div class="item-subtitle">
+                            ${session.messages_count ?? 0} pesan · ${formatWaktuSingkat(session.updated_at)}
+                          </div>
+                        </div>
+                      </a>
+                    </li>
+                  `)}
+                </ul>
+              </div>
+            `}
+    </div>
+  </div>
+</template>
+
+<script>
+  import $ from 'dom7';
+  import { formatWaktuSingkat, getToken } from '../js/function.js';
+
+  export default (props, { $f7, $store, $on, $update }) => {
+    let sessions = $store.getters.sessions.value || [];
+    let activeSessionId = $store.getters.activeSessionId.value;
+    let loading = false;
+    let errorMsg = '';
+
+    const onSessionsUpdated = (val) => {
+      sessions = Array.isArray(val) ? val : [];
+      $update();
+    };
+    const onActiveUpdated = (val) => {
+      activeSessionId = val;
+      $update();
+    };
+
+    const loadData = async () => {
+      if (!getToken() || loading) return;
+      loading = true;
+      errorMsg = '';
+      $update();
+      try {
+        await $store.dispatch('loadSessions', { silent: true });
+      } catch (err) {
+        errorMsg = err.message;
+      } finally {
+        loading = false;
+        $update();
+      }
+    };
+
+    const handleRefresh = (e) => {
+      e.preventDefault();
+      loadData();
+    };
+
+    const handleCreateSession = (e) => {
+      e.preventDefault();
+      if (!getToken()) return;
+      $store.dispatch('startNewChat');
+      $f7.tab.show('#view-chat');
+    };
+
+    const handleOpenSession = async (e, session) => {
+      e.preventDefault();
+      try {
+        $f7.preloader.show();
+        await $store.dispatch('loadMessages', { sessionId: session.id });
+        $f7.tab.show('#view-chat');
+      } catch (err) {
+        $f7.dialog.alert(err.message, 'Gagal Membuka Sesi');
+      } finally {
+        $f7.preloader.hide();
+      }
+    };
+
+    const handleDeleteSession = (e, session) => {
+      e.preventDefault();
+      e.stopPropagation();
+      $f7.dialog.confirm(
+        `Hapus sesi "${session.title || 'Percakapan Baru'}" beserta seluruh pesannya?`,
+        'Hapus Sesi',
+        async () => {
+          try {
+            await $store.dispatch('deleteSession', session.id);
+            $f7.toast.show({ text: 'Sesi berhasil dihapus.', closeTimeout: 1800 });
+          } catch (err) {
+            $f7.dialog.alert(err.message, 'Gagal Menghapus Sesi');
+          }
+        }
+      );
+    };
+
+    const onTabShow = () => {
+      loadData();
+    };
+
+    $on('pageInit', () => {
+      $store.getters.sessions.onUpdated(onSessionsUpdated);
+      $store.getters.activeSessionId.onUpdated(onActiveUpdated);
+      $('#view-riwayat').on('tab:show', onTabShow);
+    });
+
+    $on('pageBeforeRemove', () => {
+      $('#view-riwayat').off('tab:show', onTabShow);
+    });
+
+    return $render;
+  };
+</script>

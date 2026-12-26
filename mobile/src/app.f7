@@ -1,0 +1,226 @@
+<template>
+  <div id="app">
+    <div class="panel panel-left panel-cover panel-floating">
+      <div class="page">
+        <div class="page-content" style="padding-top: 0;">
+          <div class="panel-header-box">
+            <div class="panel-brand-row">
+              <div class="panel-avatar">IB</div>
+              <div>
+                <p class="panel-user-name">${userName()}</p>
+                <p class="panel-user-email">${userEmail()}</p>
+              </div>
+            </div>
+            <div class="panel-api-pill">${apiUrl}</div>
+          </div>
+
+          <div class="list menu-list no-margin-top">
+            <ul>
+              <li>
+                <a href="#" class="item-link item-content panel-close" @click=${handleChatBaru}>
+                  <div class="item-media">
+                    <i class="f7-icons">plus_bubble_fill</i>
+                  </div>
+                  <div class="item-inner">
+                    <div class="item-title">Chat Baru</div>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href="#" class="item-link item-content panel-close" @click=${handleAturUrlApi}>
+                  <div class="item-media">
+                    <i class="f7-icons">link_circle_fill</i>
+                  </div>
+                  <div class="item-inner">
+                    <div class="item-title">Atur URL API</div>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href="#" class="item-link item-content panel-close" @click=${handleToggleTheme}>
+                  <div class="item-media">
+                    <i class="f7-icons">${currentTheme === 'dark' ? 'sun_max_fill' : 'moon_fill'}</i>
+                  </div>
+                  <div class="item-inner">
+                    <div class="item-title">${currentTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}</div>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href="#" class="item-link item-content panel-close" @click=${handleInfo}>
+                  <div class="item-media">
+                    <i class="f7-icons">info_circle_fill</i>
+                  </div>
+                  <div class="item-inner">
+                    <div class="item-title">Info</div>
+                  </div>
+                </a>
+              </li>
+              <li>
+                <a href="#" class="item-link item-content panel-close" @click=${handleLogout}>
+                  <div class="item-media">
+                    <i class="f7-icons text-color-red">square_arrow_right</i>
+                  </div>
+                  <div class="item-inner">
+                    <div class="item-title text-color-red">Logout</div>
+                  </div>
+                </a>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="views tabs safe-areas">
+      <div class="toolbar tabbar tabbar-icons toolbar-bottom" id="main-tabbar">
+        <div class="toolbar-inner">
+          <a href="#view-chat" class="tab-link tab-link-active">
+            <i class="icon f7-icons">chat_bubble_2_fill</i>
+            <span class="tabbar-label">Chat</span>
+          </a>
+          <a href="#view-riwayat" class="tab-link">
+            <i class="icon f7-icons">
+              clock_fill
+              <span class="badge color-red" id="badge-riwayat" style="${badgeStyle()}">${sessionCount()}</span>
+            </i>
+            <span class="tabbar-label">Riwayat</span>
+          </a>
+          <a href="#view-tentang" class="tab-link">
+            <i class="icon f7-icons">info_circle_fill</i>
+            <span class="tabbar-label">Tentang</span>
+          </a>
+        </div>
+      </div>
+
+      <div id="view-chat" class="view view-main view-init tab tab-active" data-url="/"></div>
+      <div id="view-riwayat" class="view view-init tab" data-url="/riwayat/"></div>
+      <div id="view-tentang" class="view view-init tab" data-url="/tentang/"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+  import $ from 'dom7';
+  import { apiRequest, clearAuth, getApiUrl, getTheme, getToken, getUser, setApiUrl, toggleTheme } from './js/function.js';
+
+  export default (props, { $f7, $store, $update }) => {
+    let user = $store.getters.user.value || getUser();
+    let sessions = $store.getters.sessions.value || [];
+    let apiUrl = getApiUrl();
+    let currentTheme = getTheme();
+
+    $store.getters.user.onUpdated((value) => {
+      user = value || getUser();
+      $update();
+    });
+
+    $store.getters.sessions.onUpdated((value) => {
+      sessions = Array.isArray(value) ? value : [];
+      $update();
+    });
+
+    const userName = () => (user && user.name ? user.name : 'Pengguna');
+    const userEmail = () => (user && user.email ? user.email : 'Belum masuk');
+    const sessionCount = () => sessions.length;
+    const badgeStyle = () => (sessions.length > 0 ? '' : 'display:none;');
+
+    const handleChatBaru = (e) => {
+      e.preventDefault();
+      if (!getToken()) {
+        $f7.toast.show({ text: 'Silakan masuk terlebih dahulu.', closeTimeout: 2000 });
+        return;
+      }
+      $store.dispatch('startNewChat');
+      $f7.tab.show('#view-chat');
+    };
+
+    const handleAturUrlApi = (e) => {
+      if (e) e.preventDefault();
+      $f7.dialog.prompt(
+        'Masukkan URL API Laravel (contoh: https://xxx.trycloudflare.com/api):',
+        'Atur URL API',
+        (value) => {
+          const saved = setApiUrl(value);
+          apiUrl = saved;
+          $update();
+          window.dispatchEvent(new CustomEvent('uas:api-url-updated', { detail: saved }));
+          $f7.toast.show({
+            text: `URL API disimpan: ${saved}`,
+            closeTimeout: 2500,
+          });
+        },
+        null,
+        getApiUrl()
+      );
+    };
+
+    const handleInfo = (e) => {
+      e.preventDefault();
+      $f7.tab.show('#view-tentang');
+    };
+
+    const handleToggleTheme = (e) => {
+      e.preventDefault();
+      currentTheme = toggleTheme();
+      $update();
+    };
+
+    const handleLogout = (e) => {
+      e.preventDefault();
+      if (!getToken()) {
+        const chatView = $f7.views.get('#view-chat');
+        if (chatView) {
+          chatView.router.navigate('/login/', { clearPreviousHistory: true });
+        }
+        return;
+      }
+      $f7.dialog.confirm('Yakin ingin keluar dari akun ini?', 'Konfirmasi Logout', async () => {
+        try {
+          await apiRequest('/logout', { method: 'POST', timeout: 8000 });
+        } catch {
+          // Tetap hapus token lokal meskipun server sedang tidak terjangkau
+        } finally {
+          clearAuth();
+          $store.dispatch('reset');
+          $('#main-tabbar').addClass('tabbar-hidden');
+          $f7.tab.show('#view-chat');
+          const chatView = $f7.views.get('#view-chat');
+          if (chatView) {
+            chatView.router.navigate('/login/', { clearPreviousHistory: true });
+          }
+          $f7.toast.show({ text: 'Berhasil keluar.', closeTimeout: 1800 });
+        }
+      });
+    };
+
+    const onApiUrlUpdated = (event) => {
+      apiUrl = event.detail || getApiUrl();
+      $update();
+    };
+
+    const onThemeUpdated = (event) => {
+      currentTheme = event.detail || getTheme();
+      $update();
+    };
+
+    $f7.on('init', () => {
+      window.addEventListener('uas:api-url-updated', onApiUrlUpdated);
+      window.addEventListener('ibbien:theme-updated', onThemeUpdated);
+      const token = getToken();
+      if (!token) {
+        $('#main-tabbar').addClass('tabbar-hidden');
+        const chatView = $f7.views.get('#view-chat');
+        if (chatView) {
+          chatView.router.navigate('/login/', { clearPreviousHistory: true, animate: false });
+        }
+      } else {
+        $('#main-tabbar').removeClass('tabbar-hidden');
+        $store.dispatch('setUser', getUser());
+        $store.dispatch('loadSessions').catch(() => {});
+      }
+    });
+
+    return $render;
+  };
+</script>

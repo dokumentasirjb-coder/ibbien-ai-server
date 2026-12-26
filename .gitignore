@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Build outputs
+web/dist/
+mobile/cordova/www/
+mobile/cordova/platforms/
+mobile/cordova/plugins/
+mobile/cordova/node_modules/
+
+# Laravel runtime artifacts
+backend/database/database.sqlite
+backend/storage/logs/*.log
+backend/bootstrap/cache/*.php
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

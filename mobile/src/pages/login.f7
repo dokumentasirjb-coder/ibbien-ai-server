@@ -1,0 +1,218 @@
+<template>
+  <div class="page login-page" data-name="login">
+    <div class="page-content login-page-content">
+      <div class="login-card">
+        <div class="login-brand">
+          <div class="login-logo">IB</div>
+          <h1 class="login-title">IBBIEN AI</h1>
+          <p class="login-subtitle">
+            ${mode === 'login' ? 'Masuk untuk melanjutkan percakapan' : 'Daftar akun baru'}
+          </p>
+        </div>
+
+        <div class="segmented segmented-strong margin-bottom">
+          <button
+            type="button"
+            class="button ${mode === 'login' ? 'button-active' : ''}"
+            @click=${() => switchMode('login')}
+          >
+            Masuk
+          </button>
+          <button
+            type="button"
+            class="button ${mode === 'register' ? 'button-active' : ''}"
+            @click=${() => switchMode('register')}
+          >
+            Daftar
+          </button>
+        </div>
+
+        ${errorMsg
+          ? $h`<div class="login-error">${errorMsg}</div>`
+          : ''}
+
+        <form @submit=${handleSubmit}>
+          <div class="list no-hairlines-md no-margin-top">
+            <ul>
+              ${mode === 'register'
+                ? $h`
+                    <li class="item-content item-input item-input-outline">
+                      <div class="item-inner">
+                        <div class="item-title item-label">Nama Lengkap</div>
+                        <div class="item-input-wrap">
+                          <input
+                            type="text"
+                            placeholder="Contoh: Budi Santoso"
+                            value="${name}"
+                            @input=${(e) => { name = e.target.value; }}
+                            required
+                          />
+                        </div>
+                      </div>
+                    </li>
+                  `
+                : ''}
+              <li class="item-content item-input item-input-outline">
+                <div class="item-inner">
+                  <div class="item-title item-label">Email</div>
+                  <div class="item-input-wrap">
+                    <input
+                      type="email"
+                      placeholder="nama@contoh.com"
+                      value="${email}"
+                      @input=${(e) => { email = e.target.value; }}
+                      required
+                    />
+                  </div>
+                </div>
+              </li>
+              <li class="item-content item-input item-input-outline">
+                <div class="item-inner">
+                  <div class="item-title item-label">Kata Sandi</div>
+                  <div class="item-input-wrap">
+                    <input
+                      type="password"
+                      placeholder="${mode === 'register' ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}"
+                      value="${password}"
+                      @input=${(e) => { password = e.target.value; }}
+                      required
+                    />
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <button
+            type="submit"
+            class="button button-fill button-large btn-warna-dasar margin-top"
+            disabled=${loading}
+          >
+            ${loading ? 'Memproses...' : (mode === 'login' ? 'Masuk' : 'Daftar Sekarang')}
+          </button>
+        </form>
+
+        <div class="login-api-info">
+          <div style="margin-bottom: 6px; word-break: break-all;">
+            URL API: <strong>${apiUrl}</strong>
+          </div>
+          <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+            <button type="button" class="button button-outline button-small" @click=${handleAturUrlApi}>
+              <i class="f7-icons" style="font-size: 16px; margin-right: 4px;">link</i>
+              Atur URL API
+            </button>
+            <button type="button" class="button button-outline button-small" @click=${handleToggleTheme}>
+              <i class="f7-icons" style="font-size: 16px; margin-right: 4px;">
+                ${currentTheme === 'dark' ? 'sun_max_fill' : 'moon_fill'}
+              </i>
+              ${currentTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+  import $ from 'dom7';
+  import { apiRequest, getApiUrl, getTheme, setApiUrl, setToken, setUser, toggleTheme } from '../js/function.js';
+
+  export default (props, { $f7, $f7router, $store, $on, $update }) => {
+    let mode = 'login';
+    let name = '';
+    let email = '';
+    let password = '';
+    let loading = false;
+    let errorMsg = '';
+    let apiUrl = getApiUrl();
+    let currentTheme = getTheme();
+
+    const switchMode = (nextMode) => {
+      mode = nextMode;
+      errorMsg = '';
+      $update();
+    };
+
+    const handleToggleTheme = () => {
+      currentTheme = toggleTheme();
+      $update();
+    };
+
+    const handleAturUrlApi = () => {
+      $f7.dialog.prompt(
+        'Masukkan URL API Laravel (contoh: https://xxx.trycloudflare.com/api):',
+        'Atur URL API',
+        (value) => {
+          apiUrl = setApiUrl(value);
+          window.dispatchEvent(new CustomEvent('uas:api-url-updated', { detail: apiUrl }));
+          $f7.toast.show({ text: `URL API disimpan: ${apiUrl}`, closeTimeout: 2500 });
+          $update();
+        },
+        null,
+        getApiUrl()
+      );
+    };
+
+    const handleSubmit = async (e) => {
+      e.preventDefault();
+      if (loading) return;
+      errorMsg = '';
+      loading = true;
+      $update();
+
+      try {
+        const endpoint = mode === 'login' ? '/login' : '/register';
+        const body = mode === 'login'
+          ? { email: email.trim(), password }
+          : { name: name.trim(), email: email.trim(), password };
+
+        const res = await apiRequest(endpoint, {
+          method: 'POST',
+          body,
+          auth: false,
+          timeout: 20000,
+        });
+
+        setToken(res.token);
+        setUser(res.user);
+        $store.dispatch('setUser', res.user);
+        $('#main-tabbar').removeClass('tabbar-hidden');
+        $f7router.navigate('/', { clearPreviousHistory: true });
+        $store.dispatch('loadSessions').catch(() => {});
+        $f7.toast.show({
+          text: mode === 'login' ? 'Berhasil masuk!' : 'Akun berhasil dibuat!',
+          closeTimeout: 1800,
+        });
+      } catch (err) {
+        errorMsg = err.message;
+      } finally {
+        loading = false;
+        $update();
+      }
+    };
+
+    const onApiUrlUpdated = (event) => {
+      apiUrl = event.detail || getApiUrl();
+      $update();
+    };
+
+    const onThemeUpdated = (event) => {
+      currentTheme = event.detail || getTheme();
+      $update();
+    };
+
+    $on('pageInit', () => {
+      $('#main-tabbar').addClass('tabbar-hidden');
+      window.addEventListener('uas:api-url-updated', onApiUrlUpdated);
+      window.addEventListener('ibbien:theme-updated', onThemeUpdated);
+    });
+
+    $on('pageBeforeRemove', () => {
+      window.removeEventListener('uas:api-url-updated', onApiUrlUpdated);
+      window.removeEventListener('ibbien:theme-updated', onThemeUpdated);
+    });
+
+    return $render;
+  };
+</script>

@@ -1,0 +1,281 @@
+<template>
+  <div class="page" data-name="chat">
+    <div class="navbar warna_dasar_sistem">
+      <div class="navbar-bg"></div>
+      <div class="navbar-inner">
+        <div class="left">
+          <a href="#" class="link icon-only panel-open" data-panel="left" aria-label="Menu">
+            <i class="icon f7-icons">ellipsis_vertical</i>
+          </a>
+        </div>
+        <div class="title">IBBIEN AI</div>
+        <div class="right">
+          <a href="#" class="link icon-only" @click=${handleNewChat} aria-label="Chat Baru">
+            <i class="icon f7-icons">plus_bubble</i>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-content chat-page-content" id="chat-scroll-area">
+      <div class="chat-session-banner">
+        <strong>${activeSessionTitle}</strong>
+        <span>${messages.length} pesan</span>
+      </div>
+
+      ${errorMsg
+        ? $h`<div class="block" style="margin: 8px 12px;"><div class="login-error">${errorMsg}</div></div>`
+        : ''}
+
+      ${loadingMessages && messages.length === 0
+        ? $h`
+            <div class="block text-align-center text-color-gray" style="margin-top: 40px;">
+              <div class="preloader"></div>
+              <p>Memuat percakapan...</p>
+            </div>
+          `
+        : messages.length === 0 && !sending
+          ? $h`
+              <div class="chat-empty-box">
+                <div class="chat-empty-icon">
+                  <i class="f7-icons">chat_bubble_2_fill</i>
+                </div>
+                <h3>Halo, saya IBBIEN AI</h3>
+                <p>Tanyakan apa saja. Mulai percakapan baru di bawah.</p>
+              </div>
+            `
+          : ''}
+
+      <div class="chat-messages-list">
+        ${messages.map((msg) => $h`
+          <div class="chat-bubble-row ${msg.role === 'user' ? 'user' : 'assistant'}">
+            <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'assistant'}">
+              <div class="chat-bubble-sender">${msg.role === 'user' ? 'Anda' : 'IBBIEN AI'}</div>
+              ${msg.role === 'user'
+                ? $h`<div class="chat-bubble-body" style="white-space: pre-wrap;">${msg.content}</div>`
+                : msg.streaming && !msg.content
+                  ? $h`
+                      <div class="typing-row">
+                        <span class="typing-dots">
+                          <span></span><span></span><span></span>
+                        </span>
+                        IBBIEN AI sedang memproses...
+                      </div>
+                    `
+                  : $h`
+                      <div class="chat-bubble-markdown-wrap">
+                        <div class="chat-bubble-body" innerHTML=${renderSafeMarkdown(msg.content)}></div>
+                        ${msg.streaming ? $h`<span class="stream-cursor"></span>` : ''}
+                      </div>
+                    `}
+              <div class="chat-bubble-footer">
+                ${msg.role === 'assistant' && msg.streaming
+                  ? $h`<span class="token-stats">${(msg.stream_tokens || 0) > 0 ? `Menghasilkan... ${msg.stream_tokens} token` : 'Menghasilkan token...'}</span>`
+                  : msg.role === 'assistant' && msg.completion_tokens
+                    ? $h`<span class="token-stats">${msg.tokens_per_second ? `${msg.completion_tokens} token · ${msg.tokens_per_second} tok/s` : `${msg.completion_tokens} token`}</span>`
+                    : ''}
+                ${!msg.streaming
+                  ? $h`<span class="chat-bubble-time">${formatJam(msg.created_at)}</span>`
+                  : ''}
+              </div>
+            </div>
+          </div>
+        `)}
+      </div>
+    </div>
+
+    <form class="chat-composer-bar" @submit=${handleSend}>
+      <textarea
+        id="mobile-chat-input"
+        class="chat-composer-input"
+        rows="1"
+        placeholder="Tulis pesan..."
+        value="${draft}"
+        disabled=${sending}
+        @input=${handleInput}
+        @keydown=${handleKeydown}
+      ></textarea>
+      ${sending
+        ? $h`
+            <button type="button" class="chat-stop-btn" @click=${handleStop} aria-label="Hentikan">
+              <i class="f7-icons" style="font-size: 20px;">stop_fill</i>
+            </button>
+          `
+        : $h`
+            <button type="submit" class="chat-send-btn" disabled=${!draft.trim()} aria-label="Kirim">
+              <i class="f7-icons" style="font-size: 20px;">paperplane_fill</i>
+            </button>
+          `}
+    </form>
+  </div>
+</template>
+
+<script>
+  import $ from 'dom7';
+  import { formatJam, getToken, renderSafeMarkdown } from '../js/function.js';
+
+  export default (props, { $f7, $store, $on, $update }) => {
+    let activeSessionTitle = $store.getters.activeSessionTitle.value || 'Percakapan Baru';
+    let messages = $store.getters.messages.value || [];
+    let loadingMessages = $store.getters.loadingMessages.value || false;
+    let sending = $store.getters.sending.value || false;
+    let errorMsg = $store.getters.error.value || '';
+    let draft = '';
+    let pollTimer = null;
+    let isAlive = true;
+
+    const scrollBottom = (force = true) => {
+      window.setTimeout(() => {
+        const el = document.getElementById('chat-scroll-area');
+        if (!el) return;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 150;
+        if (force || nearBottom) {
+          el.scrollTop = el.scrollHeight;
+        }
+      }, 40);
+    };
+
+    const onTitleUpdated = (val) => {
+      activeSessionTitle = val || 'Percakapan Baru';
+      $update();
+    };
+    const onMessagesUpdated = (val) => {
+      const nextList = Array.isArray(val) ? val : [];
+      const hadIncrease = nextList.length > messages.length;
+      const hadEmptyBefore = messages.length === 0 && nextList.length > 0;
+      const prevLastLen = messages.length > 0 ? (messages[messages.length - 1]?.content || '').length : 0;
+      const nextLastLen = nextList.length > 0 ? (nextList[nextList.length - 1]?.content || '').length : 0;
+      const streamedMore = sending && nextLastLen > prevLastLen;
+      messages = nextList;
+      $update();
+      if (hadIncrease || hadEmptyBefore) {
+        scrollBottom(true);
+      } else if (streamedMore) {
+        scrollBottom(false);
+      }
+    };
+    const onLoadingUpdated = (val) => {
+      loadingMessages = Boolean(val);
+      $update();
+    };
+    const onSendingUpdated = (val) => {
+      sending = Boolean(val);
+      $update();
+      scrollBottom();
+    };
+    const onErrorUpdated = (val) => {
+      errorMsg = val || '';
+      $update();
+    };
+
+    const handleInput = (e) => {
+      draft = e.target.value;
+      e.target.style.height = 'auto';
+      e.target.style.height = `${Math.min(e.target.scrollHeight, 110)}px`;
+      $update();
+    };
+
+    const handleKeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend(e);
+      }
+    };
+
+    const handleSend = async (e) => {
+      if (e) e.preventDefault();
+      const text = draft.trim();
+      if (!text || sending) return;
+      if (!getToken()) {
+        $f7.toast.show({ text: 'Silakan masuk terlebih dahulu.', closeTimeout: 1800 });
+        return;
+      }
+
+      draft = '';
+      const inputEl = document.getElementById('mobile-chat-input');
+      if (inputEl) {
+        inputEl.value = '';
+        inputEl.style.height = 'auto';
+      }
+      $update();
+
+      try {
+        await $store.dispatch('sendMessage', text);
+      } catch (err) {
+        $f7.toast.show({ text: err.message, closeTimeout: 3000 });
+      }
+    };
+
+    const handleStop = (e) => {
+      e.preventDefault();
+      $store.dispatch('stopStreaming');
+    };
+
+    const handleNewChat = (e) => {
+      e.preventDefault();
+      if (!getToken()) return;
+      $store.dispatch('startNewChat');
+      const inputEl = document.getElementById('mobile-chat-input');
+      if (inputEl) {
+        inputEl.focus();
+      }
+    };
+
+    const scheduleNextSync = (delay = 4000) => {
+      if (pollTimer) {
+        window.clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+      if (!isAlive) return;
+      pollTimer = window.setTimeout(async () => {
+        if (document.visibilityState === 'visible' && getToken() && !sending) {
+          try {
+            await $store.dispatch('syncAll');
+          } catch {
+            // Silent sync error ignored
+          }
+        }
+        scheduleNextSync(4000);
+      }, delay);
+    };
+
+    const runSilentSync = () => {
+      if (document.visibilityState === 'visible' && getToken() && !sending) {
+        $store.dispatch('syncAll').catch(() => {});
+      }
+    };
+
+    const onTabShow = () => {
+      runSilentSync();
+      scrollBottom();
+    };
+
+    $on('pageInit', () => {
+      isAlive = true;
+      $store.getters.activeSessionTitle.onUpdated(onTitleUpdated);
+      $store.getters.messages.onUpdated(onMessagesUpdated);
+      $store.getters.loadingMessages.onUpdated(onLoadingUpdated);
+      $store.getters.sending.onUpdated(onSendingUpdated);
+      $store.getters.error.onUpdated(onErrorUpdated);
+
+      document.addEventListener('visibilitychange', runSilentSync);
+      window.addEventListener('focus', runSilentSync);
+      $('#view-chat').on('tab:show', onTabShow);
+      scheduleNextSync(4000);
+      scrollBottom();
+    });
+
+    $on('pageBeforeRemove', () => {
+      isAlive = false;
+      document.removeEventListener('visibilitychange', runSilentSync);
+      window.removeEventListener('focus', runSilentSync);
+      $('#view-chat').off('tab:show', onTabShow);
+      if (pollTimer) {
+        window.clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+    });
+
+    return $render;
+  };
+</script>
