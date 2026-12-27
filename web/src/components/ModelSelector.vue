@@ -70,6 +70,7 @@ onUnmounted(() => {
       :disabled="disabled"
       @click="toggleDropdown"
     >
+      <span class="model-status-dot" :class="{ empty: isExhausted(activeModel) }" aria-hidden="true"></span>
       <span class="model-selector-name">{{ activeModel?.label || 'IBBIEN Lokal' }}</span>
       <span class="quota-pill" :class="{ empty: isExhausted(activeModel) }">
         {{ quotaLabel(activeModel) }}
@@ -102,6 +103,7 @@ onUnmounted(() => {
       >
         <div class="model-option-main">
           <div class="model-option-header">
+            <span class="model-status-dot" :class="{ empty: isExhausted(model) }" aria-hidden="true"></span>
             <span class="model-option-name">{{ model.label }}</span>
             <span v-if="model.badge" class="model-option-badge">{{ model.badge }}</span>
           </div>

@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useChatStore } from '../stores/chat';
@@ -32,10 +32,16 @@ let pollTimer = null;
 let unmounted = false;
 
 const quickPrompts = [
-  'Ingat namaku Budi, saya mahasiswa Informatika.',
   'Jelaskan perbedaan REST API dan GraphQL secara singkat.',
   'Buatkan contoh fungsi rekursif faktorial dalam Python.',
+  'Rangkum tips belajar struktur data untuk ujian.',
 ];
+
+const activeQuotaLabel = computed(() => {
+  const m = chatStore.activeModel;
+  if (!m || m.daily_limit === null || m.remaining === null) return '∞';
+  return `${m.remaining}/${m.daily_limit}`;
+});
 
 async function scrollToBottom(force = true) {
   await nextTick();
@@ -179,8 +185,8 @@ onUnmounted(() => {
             aria-label="Buka atau tutup sidebar"
             @click="handleToggleSidebar"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
               <line x1="9" y1="3" x2="9" y2="21"></line>
             </svg>
           </button>
@@ -188,6 +194,7 @@ onUnmounted(() => {
             {{ chatStore.activeSession?.title || 'Percakapan Baru' }}
           </h2>
         </div>
+
         <div class="topbar-right">
           <ModelSelector
             :models="chatStore.models"
@@ -197,11 +204,25 @@ onUnmounted(() => {
           />
           <button
             type="button"
-            class="theme-toggle-btn"
+            class="theme-icon-btn"
             :title="theme === 'dark' ? 'Ubah ke Mode Terang' : 'Ubah ke Mode Gelap'"
+            :aria-label="theme === 'dark' ? 'Ubah ke Mode Terang' : 'Ubah ke Mode Gelap'"
             @click="toggleTheme"
           >
-            {{ theme === 'dark' ? '☀️ Terang' : '🌙 Gelap' }}
+            <svg v-if="theme === 'dark'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+            <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
           </button>
         </div>
       </header>
@@ -213,7 +234,14 @@ onUnmounted(() => {
           </div>
 
           <div v-else-if="chatStore.messages.length === 0 && !chatStore.sending" class="empty-state">
-            <div class="empty-icon">IB</div>
+            <div class="brand-sparkle-badge brand-sparkle-xl">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
+                  fill="currentColor"
+                />
+              </svg>
+            </div>
             <h2>Halo, saya IBBIEN AI</h2>
             <p>Tanyakan apa saja. Mulai percakapan baru di bawah.</p>
             <div class="quick-prompts">
@@ -246,7 +274,7 @@ onUnmounted(() => {
           <div class="quota-banner-actions">
             <button
               type="button"
-              class="btn btn-primary btn-sm"
+              class="btn btn-gradient btn-sm"
               @click="chatStore.setSelectedModel('local')"
             >
               Pindah ke IBBIEN Lokal
@@ -266,6 +294,8 @@ onUnmounted(() => {
         ref="chatInputRef"
         :sending="chatStore.sending"
         :error="chatStore.error"
+        :model-label="chatStore.activeModel?.label || 'IBBIEN Lokal'"
+        :quota-label="activeQuotaLabel"
         @send="handleSend"
         @stop="chatStore.stopStreaming()"
       />

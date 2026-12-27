@@ -14,6 +14,14 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  modelLabel: {
+    type: String,
+    default: '',
+  },
+  quotaLabel: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits(['send', 'stop']);
@@ -25,7 +33,7 @@ function autoResize() {
   const el = textareaRef.value;
   if (!el) return;
   el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
+  el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
 }
 
 function focus() {
@@ -60,31 +68,52 @@ function handleKeydown(event) {
         {{ error }}
       </div>
 
-      <form class="composer-box" @submit.prevent="submit">
+      <form class="composer-pill" @submit.prevent="submit">
         <textarea
           ref="textareaRef"
           v-model="draft"
           rows="1"
           class="composer-textarea"
-          placeholder="Tulis pesan untuk AI..."
+          placeholder="Tanyakan sesuatu ke IBBIEN AI..."
           :disabled="disabled"
           @input="autoResize"
           @keydown="handleKeydown"
         ></textarea>
 
-        <button
-          v-if="sending"
-          type="button"
-          class="btn btn-stop"
-          title="Hentikan jawaban AI"
-          @click="emit('stop')"
-        >
-          ■ Hentikan
-        </button>
-        <button v-else type="submit" class="btn btn-primary" :disabled="disabled || !draft.trim()">
-          Kirim
-        </button>
+        <div class="composer-right-controls">
+          <span v-if="modelLabel" class="composer-quota-badge">
+            {{ modelLabel }}<template v-if="quotaLabel"> · {{ quotaLabel }}</template>
+          </span>
+
+          <button
+            v-if="sending"
+            type="button"
+            class="composer-stop-circle"
+            title="Hentikan jawaban AI"
+            aria-label="Hentikan jawaban AI"
+            @click="emit('stop')"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+            </svg>
+          </button>
+
+          <button
+            v-else
+            type="submit"
+            class="composer-send-circle"
+            title="Kirim pesan"
+            aria-label="Kirim pesan"
+            :disabled="disabled || !draft.trim()"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5"></line>
+              <polyline points="5 12 12 5 19 12"></polyline>
+            </svg>
+          </button>
+        </div>
       </form>
+
       <p class="composer-hint">
         Tekan <strong>Enter</strong> untuk mengirim, <strong>Shift + Enter</strong> untuk baris baru.
       </p>

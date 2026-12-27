@@ -42,7 +42,12 @@
           ? $h`
               <div class="chat-empty-box">
                 <div class="chat-empty-icon">
-                  <i class="f7-icons">chat_bubble_2_fill</i>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
+                      fill="currentColor"
+                    />
+                  </svg>
                 </div>
                 <h3>Halo, saya IBBIEN AI</h3>
                 <p>Tanyakan apa saja. Mulai percakapan baru di bawah.</p>
@@ -55,6 +60,18 @@
           <div class="chat-bubble-row ${msg.role === 'user' ? 'user' : 'assistant'}">
             <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'assistant'}">
               <div class="chat-bubble-sender">
+                ${msg.role === 'assistant'
+                  ? $h`
+                      <span class="mobile-sparkle-mini" aria-hidden="true">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      </span>
+                    `
+                  : ''}
                 <span>${msg.role === 'user' ? 'Anda' : 'IBBIEN AI'}</span>
                 ${msg.role === 'assistant'
                   ? $h`<span class="bubble-model-badge">${modelLabelForKey(msg.model_key)}</span>`
@@ -98,7 +115,7 @@
         id="mobile-chat-input"
         class="chat-composer-input"
         rows="1"
-        placeholder="Tulis pesan..."
+        placeholder="Tanyakan sesuatu ke IBBIEN AI..."
         value="${draft}"
         disabled=${sending}
         @input=${handleInput}
@@ -107,12 +124,12 @@
       ${sending
         ? $h`
             <button type="button" class="chat-stop-btn" @click=${handleStop} aria-label="Hentikan">
-              <i class="f7-icons" style="font-size: 20px;">stop_fill</i>
+              <i class="f7-icons" style="font-size: 18px;">stop_fill</i>
             </button>
           `
         : $h`
             <button type="submit" class="chat-send-btn" disabled=${!draft.trim()} aria-label="Kirim">
-              <i class="f7-icons" style="font-size: 20px;">paperplane_fill</i>
+              <i class="f7-icons" style="font-size: 19px;">arrow_up</i>
             </button>
           `}
     </form>

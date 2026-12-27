@@ -3,7 +3,14 @@
     <div class="page-content login-page-content">
       <div class="login-card">
         <div class="login-brand">
-          <div class="login-logo">IB</div>
+          <div class="login-logo">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
+                fill="currentColor"
+              />
+            </svg>
+          </div>
           <h1 class="login-title">IBBIEN AI</h1>
           <p class="login-subtitle">
             ${mode === 'login' ? 'Masuk untuk melanjutkan percakapan' : 'Daftar akun baru'}
@@ -37,6 +44,9 @@
               ${mode === 'register'
                 ? $h`
                     <li class="item-content item-input item-input-outline">
+                      <div class="item-media">
+                        <i class="f7-icons" style="font-size: 18px; opacity: 0.7;">person</i>
+                      </div>
                       <div class="item-inner">
                         <div class="item-title item-label">Nama Lengkap</div>
                         <div class="item-input-wrap">
@@ -53,12 +63,15 @@
                   `
                 : ''}
               <li class="item-content item-input item-input-outline">
+                <div class="item-media">
+                  <i class="f7-icons" style="font-size: 18px; opacity: 0.7;">envelope</i>
+                </div>
                 <div class="item-inner">
                   <div class="item-title item-label">Email</div>
                   <div class="item-input-wrap">
                     <input
                       type="email"
-                      placeholder="nama@contoh.com"
+                      placeholder="nama@email.com"
                       value="${email}"
                       @input=${(e) => { email = e.target.value; }}
                       required
@@ -67,16 +80,28 @@
                 </div>
               </li>
               <li class="item-content item-input item-input-outline">
+                <div class="item-media">
+                  <i class="f7-icons" style="font-size: 18px; opacity: 0.7;">lock</i>
+                </div>
                 <div class="item-inner">
                   <div class="item-title item-label">Kata Sandi</div>
-                  <div class="item-input-wrap">
+                  <div class="item-input-wrap" style="position: relative;">
                     <input
-                      type="password"
+                      type="${showPassword ? 'text' : 'password'}"
                       placeholder="${mode === 'register' ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}"
                       value="${password}"
+                      style="padding-right: 34px;"
                       @input=${(e) => { password = e.target.value; }}
                       required
                     />
+                    <button
+                      type="button"
+                      class="mobile-pw-toggle"
+                      aria-label="Lihat atau sembunyikan kata sandi"
+                      @click=${() => { showPassword = !showPassword; $update(); }}
+                    >
+                      <i class="f7-icons" style="font-size: 18px;">${showPassword ? 'eye_slash' : 'eye'}</i>
+                    </button>
                   </div>
                 </div>
               </li>
@@ -123,6 +148,7 @@
     let name = '';
     let email = '';
     let password = '';
+    let showPassword = false;
     let loading = false;
     let errorMsg = '';
     let apiUrl = getApiUrl();
