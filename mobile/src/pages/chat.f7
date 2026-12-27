@@ -18,15 +18,6 @@
     </div>
 
     <div class="page-content chat-page-content" id="chat-scroll-area">
-      <div class="chat-session-banner">
-        <strong>${activeSessionTitle}</strong>
-        <button type="button" class="model-picker-pill" @click=${openModelPicker}>
-          <span>${activeModelLabel()}</span>
-          <span class="mobile-quota-tag">${activeModelQuota()}</span>
-          <i class="f7-icons" style="font-size: 13px;">chevron_down</i>
-        </button>
-      </div>
-
       ${errorMsg
         ? $h`<div class="block" style="margin: 8px 12px;"><div class="login-error">${errorMsg}</div></div>`
         : ''}
@@ -42,12 +33,7 @@
           ? $h`
               <div class="chat-empty-box">
                 <div class="chat-empty-icon">
-                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-                      fill="currentColor"
-                    />
-                  </svg>
+                  <img src="./ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img-fill" />
                 </div>
                 <h3>Halo, saya IBBIEN AI</h3>
                 <p>Tanyakan apa saja. Mulai percakapan baru di bawah.</p>
@@ -63,12 +49,7 @@
                 ${msg.role === 'assistant'
                   ? $h`
                       <span class="mobile-sparkle-mini" aria-hidden="true">
-                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-                            fill="currentColor"
-                          />
-                        </svg>
+                        <img src="./ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img-fill" />
                       </span>
                     `
                   : ''}
@@ -121,17 +102,25 @@
         @input=${handleInput}
         @keydown=${handleKeydown}
       ></textarea>
-      ${sending
-        ? $h`
-            <button type="button" class="chat-stop-btn" @click=${handleStop} aria-label="Hentikan">
-              <i class="f7-icons" style="font-size: 18px;">stop_fill</i>
-            </button>
-          `
-        : $h`
-            <button type="submit" class="chat-send-btn" disabled=${!draft.trim()} aria-label="Kirim">
-              <i class="f7-icons" style="font-size: 19px;">arrow_up</i>
-            </button>
-          `}
+      <div class="mobile-composer-footer">
+        <button type="button" class="model-picker-pill" @click=${openModelPicker}>
+          <span>${activeModelLabel()}</span>
+          <span class="mobile-quota-tag">${activeModelQuota()}</span>
+          <i class="f7-icons" style="font-size: 13px;">chevron_down</i>
+        </button>
+
+        ${sending
+          ? $h`
+              <button type="button" class="chat-stop-btn" @click=${handleStop} aria-label="Hentikan">
+                <i class="f7-icons" style="font-size: 18px;">stop_fill</i>
+              </button>
+            `
+          : $h`
+              <button type="submit" class="chat-send-btn" disabled=${!draft.trim()} aria-label="Kirim">
+                <i class="f7-icons" style="font-size: 19px;">arrow_up</i>
+              </button>
+            `}
+      </div>
     </form>
   </div>
 </template>

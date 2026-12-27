@@ -6,12 +6,7 @@
           <div class="panel-header-box">
             <div class="panel-brand-row">
               <div class="panel-avatar">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-                    fill="currentColor"
-                  />
-                </svg>
+                <img src="./ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img-fill" />
               </div>
               <div>
                 <p class="panel-user-name">${userName()}</p>

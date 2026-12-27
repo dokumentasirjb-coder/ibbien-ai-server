@@ -56,14 +56,7 @@ async function handleSubmit() {
 
     <section class="auth-card">
       <div class="auth-brand-center">
-        <div class="brand-sparkle-badge brand-sparkle-lg">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-              fill="currentColor"
-            />
-          </svg>
-        </div>
+        <img src="/ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img brand-icon-lg" />
         <h1 class="auth-title">IBBIEN AI</h1>
         <p class="auth-subtitle">Buat akun baru untuk mulai bertanya</p>
       </div>

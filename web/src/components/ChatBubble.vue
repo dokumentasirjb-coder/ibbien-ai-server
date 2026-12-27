@@ -161,14 +161,7 @@ async function handleMarkdownClick(event) {
 
     <article v-else class="ai-editorial">
       <div class="ai-editorial-header">
-        <div class="ai-avatar-sparkle" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-              fill="currentColor"
-            />
-          </svg>
-        </div>
+        <img src="/ibbien-icon.png" alt="IBBIEN AI" class="ai-avatar-img" />
         <span class="ai-author-name">IBBIEN AI</span>
         <span v-if="modelBadge" class="bubble-model-badge">{{ modelBadge }}</span>
         <span v-if="formattedTime && !isStreaming" class="ai-meta-time">{{ formattedTime }}</span>

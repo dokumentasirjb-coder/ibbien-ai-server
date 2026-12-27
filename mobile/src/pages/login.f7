@@ -3,13 +3,8 @@
     <div class="page-content login-page-content">
       <div class="login-card">
         <div class="login-brand">
-          <div class="login-logo">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-                fill="currentColor"
-              />
-            </svg>
+          <div class="login-logo" @click=${handleLogoTap}>
+            <img src="./ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img-fill" />
           </div>
           <h1 class="login-title">IBBIEN AI</h1>
           <p class="login-subtitle">
@@ -39,73 +34,67 @@
           : ''}
 
         <form @submit=${handleSubmit}>
-          <div class="list no-hairlines-md no-margin-top">
-            <ul>
-              ${mode === 'register'
-                ? $h`
-                    <li class="item-content item-input item-input-outline">
-                      <div class="item-media">
-                        <i class="f7-icons" style="font-size: 18px; opacity: 0.7;">person</i>
-                      </div>
-                      <div class="item-inner">
-                        <div class="item-title item-label">Nama Lengkap</div>
-                        <div class="item-input-wrap">
-                          <input
-                            type="text"
-                            placeholder="Contoh: Budi Santoso"
-                            value="${name}"
-                            @input=${(e) => { name = e.target.value; }}
-                            required
-                          />
-                        </div>
-                      </div>
-                    </li>
-                  `
-                : ''}
-              <li class="item-content item-input item-input-outline">
-                <div class="item-media">
-                  <i class="f7-icons" style="font-size: 18px; opacity: 0.7;">envelope</i>
-                </div>
-                <div class="item-inner">
-                  <div class="item-title item-label">Email</div>
-                  <div class="item-input-wrap">
+          ${mode === 'register'
+            ? $h`
+                <div class="mobile-input-group">
+                  <label class="mobile-input-label" for="mobile-reg-name">Nama Lengkap</label>
+                  <div class="mobile-input-box">
+                    <i class="f7-icons mobile-input-icon">person</i>
                     <input
-                      type="email"
-                      placeholder="nama@email.com"
-                      value="${email}"
-                      @input=${(e) => { email = e.target.value; }}
+                      id="mobile-reg-name"
+                      type="text"
+                      class="mobile-native-input"
+                      placeholder="Contoh: Budi Santoso"
+                      value="${name}"
+                      autocomplete="name"
+                      @input=${(e) => { name = e.target.value; }}
                       required
                     />
                   </div>
                 </div>
-              </li>
-              <li class="item-content item-input item-input-outline">
-                <div class="item-media">
-                  <i class="f7-icons" style="font-size: 18px; opacity: 0.7;">lock</i>
-                </div>
-                <div class="item-inner">
-                  <div class="item-title item-label">Kata Sandi</div>
-                  <div class="item-input-wrap" style="position: relative;">
-                    <input
-                      type="${showPassword ? 'text' : 'password'}"
-                      placeholder="${mode === 'register' ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}"
-                      value="${password}"
-                      style="padding-right: 34px;"
-                      @input=${(e) => { password = e.target.value; }}
-                      required
-                    />
-                    <button
-                      type="button"
-                      class="mobile-pw-toggle"
-                      aria-label="Lihat atau sembunyikan kata sandi"
-                      @click=${() => { showPassword = !showPassword; $update(); }}
-                    >
-                      <i class="f7-icons" style="font-size: 18px;">${showPassword ? 'eye_slash' : 'eye'}</i>
-                    </button>
-                  </div>
-                </div>
-              </li>
-            </ul>
+              `
+            : ''}
+
+          <div class="mobile-input-group">
+            <label class="mobile-input-label" for="mobile-login-email">Email</label>
+            <div class="mobile-input-box">
+              <i class="f7-icons mobile-input-icon">envelope</i>
+              <input
+                id="mobile-login-email"
+                type="email"
+                class="mobile-native-input"
+                placeholder="nama@email.com"
+                value="${email}"
+                autocomplete="email"
+                @input=${(e) => { email = e.target.value; }}
+                required
+              />
+            </div>
+          </div>
+
+          <div class="mobile-input-group">
+            <label class="mobile-input-label" for="mobile-login-password">Kata Sandi</label>
+            <div class="mobile-input-box">
+              <i class="f7-icons mobile-input-icon">lock</i>
+              <input
+                id="mobile-login-password"
+                type="${showPassword ? 'text' : 'password'}"
+                class="mobile-native-input"
+                placeholder="${mode === 'register' ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}"
+                value="${password}"
+                autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}"
+                @input=${(e) => { password = e.target.value; }}
+                required
+              />
+              <button
+                type="button"
+                class="mobile-pw-toggle"
+                aria-label="Lihat atau sembunyikan kata sandi"
+                @click=${togglePasswordVisibility}
+              >
+                <i class="f7-icons" style="font-size: 18px;">${showPassword ? 'eye_slash' : 'eye'}</i>
+              </button>
+            </div>
           </div>
 
           <button
@@ -118,21 +107,12 @@
         </form>
 
         <div class="login-api-info">
-          <div style="margin-bottom: 6px; word-break: break-all;">
-            URL API: <strong>${apiUrl}</strong>
-          </div>
-          <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-            <button type="button" class="button button-outline button-small" @click=${handleAturUrlApi}>
-              <i class="f7-icons" style="font-size: 16px; margin-right: 4px;">link</i>
-              Atur URL API
-            </button>
-            <button type="button" class="button button-outline button-small" @click=${handleToggleTheme}>
-              <i class="f7-icons" style="font-size: 16px; margin-right: 4px;">
-                ${currentTheme === 'dark' ? 'sun_max_fill' : 'moon_fill'}
-              </i>
-              ${currentTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-            </button>
-          </div>
+          <button type="button" class="button button-outline button-small" @click=${handleToggleTheme}>
+            <i class="f7-icons" style="font-size: 16px; margin-right: 4px;">
+              ${currentTheme === 'dark' ? 'sun_max_fill' : 'moon_fill'}
+            </i>
+            ${currentTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+          </button>
         </div>
       </div>
     </div>
@@ -151,12 +131,19 @@
     let showPassword = false;
     let loading = false;
     let errorMsg = '';
-    let apiUrl = getApiUrl();
     let currentTheme = getTheme();
+    let logoTapCount = 0;
+    let logoTapTimer = null;
 
     const switchMode = (nextMode) => {
       mode = nextMode;
       errorMsg = '';
+      $update();
+    };
+
+    const togglePasswordVisibility = (e) => {
+      e.preventDefault();
+      showPassword = !showPassword;
       $update();
     };
 
@@ -165,19 +152,27 @@
       $update();
     };
 
-    const handleAturUrlApi = () => {
-      $f7.dialog.prompt(
-        'Masukkan URL API Laravel (contoh: https://xxx.trycloudflare.com/api):',
-        'Atur URL API',
-        (value) => {
-          apiUrl = setApiUrl(value);
-          window.dispatchEvent(new CustomEvent('uas:api-url-updated', { detail: apiUrl }));
-          $f7.toast.show({ text: `URL API disimpan: ${apiUrl}`, closeTimeout: 2500 });
-          $update();
-        },
-        null,
-        getApiUrl()
-      );
+    const handleLogoTap = () => {
+      logoTapCount += 1;
+      if (logoTapTimer) window.clearTimeout(logoTapTimer);
+      logoTapTimer = window.setTimeout(() => {
+        logoTapCount = 0;
+      }, 1500);
+
+      if (logoTapCount >= 5) {
+        logoTapCount = 0;
+        $f7.dialog.prompt(
+          'Masukkan URL API Laravel (contoh: https://xxx.trycloudflare.com/api):',
+          'Atur URL API',
+          (value) => {
+            const saved = setApiUrl(value);
+            window.dispatchEvent(new CustomEvent('uas:api-url-updated', { detail: saved }));
+            $f7.toast.show({ text: `URL API disimpan: ${saved}`, closeTimeout: 2500 });
+          },
+          null,
+          getApiUrl()
+        );
+      }
     };
 
     const handleSubmit = async (e) => {
@@ -206,6 +201,7 @@
         $('#main-tabbar').removeClass('tabbar-hidden');
         $f7router.navigate('/', { clearPreviousHistory: true });
         $store.dispatch('loadSessions').catch(() => {});
+        $store.dispatch('loadModels').catch(() => {});
         $f7.toast.show({
           text: mode === 'login' ? 'Berhasil masuk!' : 'Akun berhasil dibuat!',
           closeTimeout: 1800,
@@ -218,11 +214,6 @@
       }
     };
 
-    const onApiUrlUpdated = (event) => {
-      apiUrl = event.detail || getApiUrl();
-      $update();
-    };
-
     const onThemeUpdated = (event) => {
       currentTheme = event.detail || getTheme();
       $update();
@@ -230,13 +221,14 @@
 
     $on('pageInit', () => {
       $('#main-tabbar').addClass('tabbar-hidden');
-      window.addEventListener('uas:api-url-updated', onApiUrlUpdated);
       window.addEventListener('ibbien:theme-updated', onThemeUpdated);
     });
 
     $on('pageBeforeRemove', () => {
-      window.removeEventListener('uas:api-url-updated', onApiUrlUpdated);
       window.removeEventListener('ibbien:theme-updated', onThemeUpdated);
+      if (logoTapTimer) {
+        window.clearTimeout(logoTapTimer);
+      }
     });
 
     return $render;

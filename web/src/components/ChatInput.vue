@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, ref } from 'vue';
+import ModelSelector from './ModelSelector.vue';
 
 const props = defineProps({
   disabled: {
@@ -14,17 +15,17 @@ const props = defineProps({
     type: String,
     default: '',
   },
-  modelLabel: {
-    type: String,
-    default: '',
+  models: {
+    type: Array,
+    default: () => [],
   },
-  quotaLabel: {
+  selectedModel: {
     type: String,
-    default: '',
+    default: 'local',
   },
 });
 
-const emit = defineEmits(['send', 'stop']);
+const emit = defineEmits(['send', 'stop', 'update:selectedModel']);
 
 const draft = ref('');
 const textareaRef = ref(null);
@@ -68,7 +69,7 @@ function handleKeydown(event) {
         {{ error }}
       </div>
 
-      <form class="composer-pill" @submit.prevent="submit">
+      <form class="composer-box-card" @submit.prevent="submit">
         <textarea
           ref="textareaRef"
           v-model="draft"
@@ -80,10 +81,14 @@ function handleKeydown(event) {
           @keydown="handleKeydown"
         ></textarea>
 
-        <div class="composer-right-controls">
-          <span v-if="modelLabel" class="composer-quota-badge">
-            {{ modelLabel }}<template v-if="quotaLabel"> · {{ quotaLabel }}</template>
-          </span>
+        <div class="composer-actions-row">
+          <ModelSelector
+            :models="models"
+            :model-value="selectedModel"
+            :disabled="sending"
+            :drop-up="true"
+            @update:model-value="emit('update:selectedModel', $event)"
+          />
 
           <button
             v-if="sending"

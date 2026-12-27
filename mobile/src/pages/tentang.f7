@@ -14,7 +14,9 @@
 
     <div class="page-content">
       <div class="block block-strong inset text-align-center">
-        <div class="login-logo">IB</div>
+        <div class="login-logo">
+          <img src="./ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img-fill" />
+        </div>
         <h2 style="margin: 6px 0 4px;" class="brand-heading">IBBIEN AI Mobile</h2>
         <p class="text-color-gray" style="margin: 0; font-size: 13px;">
           Framework7 v9 Core + Cordova Android · Model <strong>${ollamaModel}</strong>

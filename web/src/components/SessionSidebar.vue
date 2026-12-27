@@ -84,14 +84,7 @@ function handleDelete(session) {
   <aside class="sidebar" :class="{ open, collapsed }">
     <div class="sidebar-header">
       <div class="sidebar-brand">
-        <div class="brand-sparkle-badge brand-sparkle-sm">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-              fill="currentColor"
-            />
-          </svg>
-        </div>
+        <img src="/ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img brand-icon-sm" />
         <h1 class="sidebar-brand-title">IBBIEN AI</h1>
       </div>
       <div class="sidebar-header-actions">

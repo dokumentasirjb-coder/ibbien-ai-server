@@ -14,6 +14,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  dropUp: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -85,13 +89,13 @@ onUnmounted(() => {
         stroke-linecap="round"
         stroke-linejoin="round"
         class="model-chevron"
-        :class="{ open }"
+        :class="{ open, 'drop-up': dropUp }"
       >
         <polyline points="6 9 12 15 18 9"></polyline>
       </svg>
     </button>
 
-    <div v-if="open" class="model-dropdown" role="listbox">
+    <div v-if="open" class="model-dropdown" :class="{ 'drop-up': dropUp }" role="listbox">
       <div class="model-dropdown-title">Pilih Model AI</div>
       <button
         v-for="model in models"

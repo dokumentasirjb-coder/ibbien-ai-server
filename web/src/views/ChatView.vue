@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useChatStore } from '../stores/chat';
@@ -7,7 +7,6 @@ import { useTheme } from '../composables/useTheme';
 import SessionSidebar from '../components/SessionSidebar.vue';
 import ChatBubble from '../components/ChatBubble.vue';
 import ChatInput from '../components/ChatInput.vue';
-import ModelSelector from '../components/ModelSelector.vue';
 
 const SIDEBAR_COLLAPSED_KEY = 'ibbien_ai_sidebar_collapsed';
 
@@ -36,12 +35,6 @@ const quickPrompts = [
   'Buatkan contoh fungsi rekursif faktorial dalam Python.',
   'Rangkum tips belajar struktur data untuk ujian.',
 ];
-
-const activeQuotaLabel = computed(() => {
-  const m = chatStore.activeModel;
-  if (!m || m.daily_limit === null || m.remaining === null) return '∞';
-  return `${m.remaining}/${m.daily_limit}`;
-});
 
 async function scrollToBottom(force = true) {
   await nextTick();
@@ -196,12 +189,6 @@ onUnmounted(() => {
         </div>
 
         <div class="topbar-right">
-          <ModelSelector
-            :models="chatStore.models"
-            :model-value="chatStore.selectedModel"
-            :disabled="chatStore.sending"
-            @update:model-value="chatStore.setSelectedModel"
-          />
           <button
             type="button"
             class="theme-icon-btn"
@@ -234,14 +221,7 @@ onUnmounted(() => {
           </div>
 
           <div v-else-if="chatStore.messages.length === 0 && !chatStore.sending" class="empty-state">
-            <div class="brand-sparkle-badge brand-sparkle-xl">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M12 2L14.35 9.65L22 12L14.35 14.35L12 22L9.65 14.35L2 12L9.65 9.65L12 2Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </div>
+            <img src="/ibbien-icon.png" alt="IBBIEN AI" class="brand-icon-img brand-icon-xl" />
             <h2>Halo, saya IBBIEN AI</h2>
             <p>Tanyakan apa saja. Mulai percakapan baru di bawah.</p>
             <div class="quick-prompts">
@@ -294,10 +274,11 @@ onUnmounted(() => {
         ref="chatInputRef"
         :sending="chatStore.sending"
         :error="chatStore.error"
-        :model-label="chatStore.activeModel?.label || 'IBBIEN Lokal'"
-        :quota-label="activeQuotaLabel"
+        :models="chatStore.models"
+        :selected-model="chatStore.selectedModel"
         @send="handleSend"
         @stop="chatStore.stopStreaming()"
+        @update:selected-model="chatStore.setSelectedModel"
       />
     </main>
   </div>
