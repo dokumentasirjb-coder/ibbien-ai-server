@@ -762,3 +762,55 @@ html[data-theme='light'] .status-pill.error {
 .login-page .chat-page-content {
   padding-bottom: 24px !important;
 }
+
+/* Harmonized Framework7 Dialogs, Action Sheets & Toasts */
+.dialog {
+  background: var(--card-bg) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 20px !important;
+  color: var(--text-main) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45) !important;
+}
+
+.dialog-title {
+  color: var(--heading-color) !important;
+  font-weight: 700 !important;
+}
+
+.dialog-text {
+  color: var(--text-secondary) !important;
+}
+
+.dialog-button {
+  color: var(--accent-text) !important;
+  font-weight: 600 !important;
+}
+
+.dialog-input {
+  background: var(--input-bg) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 10px !important;
+  padding: 8px 12px !important;
+}
+
+.actions-group {
+  background: var(--card-bg) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 16px !important;
+}
+
+.actions-label {
+  color: var(--text-muted) !important;
+}
+
+.actions-button {
+  color: var(--text-main) !important;
+}
+
+.toast {
+  background: var(--card-elevated) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--card-border) !important;
+  border-radius: 14px !important;
+}

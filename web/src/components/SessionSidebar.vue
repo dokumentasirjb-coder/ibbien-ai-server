@@ -72,10 +72,7 @@ const groupedSessions = computed(() => {
 });
 
 function handleDelete(session) {
-  const confirmed = window.confirm(`Hapus sesi "${session.title || 'Percakapan Baru'}" beserta seluruh pesannya?`);
-  if (confirmed) {
-    emit('delete-session', session.id);
-  }
+  emit('delete-session', session);
 }
 </script>
 

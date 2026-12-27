@@ -7,6 +7,7 @@ import { useTheme } from '../composables/useTheme';
 import SessionSidebar from '../components/SessionSidebar.vue';
 import ChatBubble from '../components/ChatBubble.vue';
 import ChatInput from '../components/ChatInput.vue';
+import ConfirmModal from '../components/ConfirmModal.vue';
 
 const SIDEBAR_COLLAPSED_KEY = 'ibbien_ai_sidebar_collapsed';
 
@@ -27,6 +28,16 @@ const sidebarOpen = ref(false);
 const sidebarCollapsed = ref(readCollapsedState());
 const scrollContainer = ref(null);
 const chatInputRef = ref(null);
+const confirmState = ref({
+  open: false,
+  type: null,
+  payload: null,
+  title: '',
+  message: '',
+  confirmText: 'Ya',
+  danger: true,
+  loading: false,
+});
 let pollTimer = null;
 let unmounted = false;
 
@@ -92,8 +103,17 @@ async function handleSelectSession(id) {
   scrollToBottom();
 }
 
-async function handleDeleteSession(id) {
-  await chatStore.deleteSession(id);
+function handleDeleteSession(session) {
+  confirmState.value = {
+    open: true,
+    type: 'delete-session',
+    payload: session.id,
+    title: 'Hapus Percakapan',
+    message: `Hapus sesi "${session.title || 'Percakapan Baru'}" beserta seluruh pesannya?`,
+    confirmText: 'Hapus',
+    danger: true,
+    loading: false,
+  };
 }
 
 async function handleSend(text) {
@@ -101,10 +121,39 @@ async function handleSend(text) {
   scrollToBottom();
 }
 
-async function handleLogout() {
-  await authStore.logout();
-  chatStore.reset();
-  router.replace({ name: 'login' });
+function handleLogout() {
+  confirmState.value = {
+    open: true,
+    type: 'logout',
+    payload: null,
+    title: 'Keluar dari IBBIEN AI',
+    message: 'Apakah Anda yakin ingin keluar dari akun ini?',
+    confirmText: 'Keluar',
+    danger: true,
+    loading: false,
+  };
+}
+
+function closeConfirm() {
+  if (confirmState.value.loading) return;
+  confirmState.value.open = false;
+}
+
+async function executeConfirm() {
+  if (confirmState.value.loading) return;
+  confirmState.value.loading = true;
+  try {
+    if (confirmState.value.type === 'delete-session' && confirmState.value.payload) {
+      await chatStore.deleteSession(confirmState.value.payload);
+    } else if (confirmState.value.type === 'logout') {
+      await authStore.logout();
+      chatStore.reset();
+      router.replace({ name: 'login' });
+    }
+  } finally {
+    confirmState.value.loading = false;
+    confirmState.value.open = false;
+  }
 }
 
 function scheduleNextSync(delay = 3500) {
@@ -281,5 +330,16 @@ onUnmounted(() => {
         @update:selected-model="chatStore.setSelectedModel"
       />
     </main>
+
+    <ConfirmModal
+      :open="confirmState.open"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :confirm-text="confirmState.confirmText"
+      :danger="confirmState.danger"
+      :loading="confirmState.loading"
+      @confirm="executeConfirm"
+      @cancel="closeConfirm"
+    />
   </div>
 </template>
