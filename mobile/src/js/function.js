@@ -8,14 +8,18 @@ const DEFAULT_API_URL = 'http://127.0.0.1:8000/api';
 export function getSelectedModel() {
   try {
     const saved = localStorage.getItem(SELECTED_MODEL_KEY);
-    return ['local', 'flash', 'pro', 'haiku'].includes(saved) ? saved : 'local';
+    if (['local_fast', 'local_smart'].includes(saved)) {
+      return saved;
+    }
+    localStorage.setItem(SELECTED_MODEL_KEY, 'local_fast');
+    return 'local_fast';
   } catch {
-    return 'local';
+    return 'local_fast';
   }
 }
 
 export function setSelectedModel(modelKey) {
-  const valid = ['local', 'flash', 'pro', 'haiku'].includes(modelKey) ? modelKey : 'local';
+  const valid = ['local_fast', 'local_smart'].includes(modelKey) ? modelKey : 'local_fast';
   try {
     localStorage.setItem(SELECTED_MODEL_KEY, valid);
   } catch {

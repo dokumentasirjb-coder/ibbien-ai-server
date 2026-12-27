@@ -6,48 +6,26 @@ const SELECTED_MODEL_KEY = 'ibbien_ai_selected_model';
 
 const DEFAULT_MODELS = [
   {
-    key: 'local',
-    label: 'IBBIEN Lokal',
+    key: 'local_fast',
+    label: 'IBBIEN Cepat',
     provider: 'ollama',
     model_id: 'qwen2.5:1.5b',
-    badge: 'Lokal',
-    description: 'Server AI lokal self-hosted, tanpa batas harian.',
+    badge: 'Cepat',
+    description: 'Respons super cepat untuk tanya-jawab ringan.',
     daily_limit: null,
     used_today: 0,
     remaining: null,
   },
   {
-    key: 'flash',
-    label: 'IBBIEN Flash',
-    provider: 'openai_compatible',
-    model_id: 'qwen3.7-flash',
-    badge: 'Cepat',
-    description: 'Respons cepat untuk kebutuhan harian.',
-    daily_limit: 30,
-    used_today: 0,
-    remaining: 30,
-  },
-  {
-    key: 'pro',
-    label: 'IBBIEN Pro',
-    provider: 'openai_compatible',
-    model_id: 'qwen4-35b-a3b',
+    key: 'local_smart',
+    label: 'IBBIEN Cerdas',
+    provider: 'ollama',
+    model_id: 'gemma3:4b',
     badge: 'Cerdas',
-    description: 'Penalaran mendalam untuk tugas kompleks.',
-    daily_limit: 10,
+    description: 'Jawaban lebih mendalam dan bahasa Indonesia lebih natural.',
+    daily_limit: null,
     used_today: 0,
-    remaining: 10,
-  },
-  {
-    key: 'haiku',
-    label: 'Claude Haiku 5.5',
-    provider: 'openai_compatible',
-    model_id: 'claude-haiku-5-5',
-    badge: 'Ringkas',
-    description: 'Cepat, rapi, dan akurat untuk coding & tulisan.',
-    daily_limit: 10,
-    used_today: 0,
-    remaining: 10,
+    remaining: null,
   },
 ];
 
@@ -57,10 +35,11 @@ function readStoredModel() {
     if (saved && DEFAULT_MODELS.some((m) => m.key === saved)) {
       return saved;
     }
+    localStorage.setItem(SELECTED_MODEL_KEY, 'local_fast');
   } catch {
     // Abaikan jika localStorage tidak tersedia
   }
-  return 'local';
+  return 'local_fast';
 }
 
 export const useChatStore = defineStore('chat', () => {
@@ -121,7 +100,7 @@ export const useChatStore = defineStore('chat', () => {
       if (Array.isArray(data?.data) && data.data.length > 0) {
         models.value = data.data;
         if (!models.value.some((m) => m.key === selectedModel.value)) {
-          setSelectedModel('local');
+          setSelectedModel(models.value[0].key);
         }
       }
       return true;

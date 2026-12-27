@@ -15,6 +15,8 @@ const props = defineProps({
 });
 
 const MODEL_LABELS = {
+  local_fast: 'IBBIEN Cepat',
+  local_smart: 'IBBIEN Cerdas',
   local: 'IBBIEN Lokal',
   flash: 'IBBIEN Flash',
   pro: 'IBBIEN Pro',
@@ -47,7 +49,7 @@ const isStreaming = computed(() => Boolean(props.message.streaming));
 
 const modelBadge = computed(() => {
   if (isUser.value) return '';
-  const key = props.message.model_key || 'local';
+  const key = props.message.model_key || 'local_fast';
   const found = props.models.find((m) => m.key === key);
   return found?.label || MODEL_LABELS[key] || key;
 });

@@ -8,10 +8,8 @@ import {
 } from './function.js';
 
 const DEFAULT_MODELS = [
-  { key: 'local', label: 'IBBIEN Lokal', badge: 'Lokal', daily_limit: null, used_today: 0, remaining: null },
-  { key: 'flash', label: 'IBBIEN Flash', badge: 'Cepat', daily_limit: 30, used_today: 0, remaining: 30 },
-  { key: 'pro', label: 'IBBIEN Pro', badge: 'Cerdas', daily_limit: 10, used_today: 0, remaining: 10 },
-  { key: 'haiku', label: 'Claude Haiku 5.5', badge: 'Ringkas', daily_limit: 10, used_today: 0, remaining: 10 },
+  { key: 'local_fast', label: 'IBBIEN Cepat', badge: 'Cepat', daily_limit: null, used_today: 0, remaining: null },
+  { key: 'local_smart', label: 'IBBIEN Cerdas', badge: 'Cerdas', daily_limit: null, used_today: 0, remaining: null },
 ];
 
 let activeAbortController = null;
@@ -115,7 +113,7 @@ const store = createStore({
         if (Array.isArray(res?.data) && res.data.length > 0) {
           state.models = res.data;
           if (!state.models.some((m) => m.key === state.selectedModel)) {
-            state.selectedModel = persistSelectedModel('local');
+            state.selectedModel = persistSelectedModel(state.models[0].key);
           }
         }
       } catch {

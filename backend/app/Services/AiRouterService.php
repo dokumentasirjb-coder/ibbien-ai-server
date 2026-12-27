@@ -14,17 +14,32 @@ class AiRouterService
         private readonly OpenAiCompatibleService $cloudAi,
     ) {}
 
+    public function resolveModelKey(?string $modelKey): string
+    {
+        $models = config('ai_models', []);
+        if ($modelKey !== null && $modelKey !== '' && isset($models[$modelKey])) {
+            return $modelKey;
+        }
+
+        if (isset($models['local_fast'])) {
+            return 'local_fast';
+        }
+
+        $firstKey = array_key_first($models);
+        if (is_string($firstKey)) {
+            return $firstKey;
+        }
+
+        throw new InvalidArgumentException('Konfigurasi model AI tidak tersedia.');
+    }
+
     /**
      * @return array<string, mixed>
      */
-    public function getModelConfig(string $modelKey): array
+    public function getModelConfig(?string $modelKey): array
     {
-        $models = config('ai_models', []);
-        if (! isset($models[$modelKey])) {
-            throw new InvalidArgumentException("Model '{$modelKey}' tidak tersedia.");
-        }
-
-        return $models[$modelKey];
+        $resolvedKey = $this->resolveModelKey($modelKey);
+        return config("ai_models.{$resolvedKey}");
     }
 
     /**
@@ -68,7 +83,8 @@ class AiRouterService
      */
     public function checkQuota(User $user, string $modelKey): ?array
     {
-        $config = $this->getModelConfig($modelKey);
+        $resolvedKey = $this->resolveModelKey($modelKey);
+        $config = $this->getModelConfig($resolvedKey);
         $limit = $config['daily_limit'] ?? null;
 
         if ($limit === null) {
@@ -78,15 +94,15 @@ class AiRouterService
         $today = now()->toDateString();
         $used = (int) (AiUsageLog::query()
             ->where('user_id', $user->id)
-            ->where('model_key', $modelKey)
+            ->where('model_key', $resolvedKey)
             ->whereDate('usage_date', $today)
             ->value('used_count') ?? 0);
 
         if ($used >= (int) $limit) {
             return [
-                'message' => "Kuota harian untuk {$config['label']} sudah habis. Silakan pilih model lain atau gunakan IBBIEN Lokal.",
+                'message' => "Kuota harian untuk {$config['label']} sudah habis. Silakan pilih model lain.",
                 'code' => 'QUOTA_EXCEEDED',
-                'model' => $modelKey,
+                'model' => $resolvedKey,
                 'daily_limit' => (int) $limit,
                 'used_today' => $used,
                 'remaining' => 0,
@@ -103,7 +119,8 @@ class AiRouterService
      */
     public function incrementUsage(User $user, string $modelKey): array
     {
-        $config = $this->getModelConfig($modelKey);
+        $resolvedKey = $this->resolveModelKey($modelKey);
+        $config = $this->getModelConfig($resolvedKey);
         $limit = $config['daily_limit'] ?? null;
         $today = now()->toDateString();
         $now = now();
@@ -112,19 +129,19 @@ class AiRouterService
             'INSERT INTO ai_usage_logs (user_id, model_key, usage_date, used_count, created_at, updated_at)
              VALUES (?, ?, ?, 1, ?, ?)
              ON DUPLICATE KEY UPDATE used_count = used_count + 1, updated_at = VALUES(updated_at)',
-            [$user->id, $modelKey, $today, $now, $now]
+            [$user->id, $resolvedKey, $today, $now, $now]
         );
 
         $used = (int) (AiUsageLog::query()
             ->where('user_id', $user->id)
-            ->where('model_key', $modelKey)
+            ->where('model_key', $resolvedKey)
             ->whereDate('usage_date', $today)
             ->value('used_count') ?? 1);
 
         $remaining = $limit === null ? null : max(0, (int) $limit - $used);
 
         return [
-            'model_key' => $modelKey,
+            'model_key' => $resolvedKey,
             'label' => $config['label'],
             'daily_limit' => $limit !== null ? (int) $limit : null,
             'used_today' => $used,

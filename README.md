@@ -49,7 +49,25 @@ uas-ai-chat/
 
 ---
 
-## Panduan Menjalankan Full Stack
+## Cara Cepat Demo 1 Perintah (Otomatis Online Semua)
+
+Saat demo ke dosen, Anda **tidak perlu membuka 5 terminal**. Cukup jalankan **1 perintah** dari root proyek:
+
+```powershell
+.\start-demo.ps1
+```
+
+*(Atau cukup **double-click `start-demo.bat`** dari File Explorer.)*
+
+Script ini otomatis menjalankan **MySQL → Ollama → Backend (`node server.mjs`) → Tunnel API (`8000`) → update `web/.env` & `npm run build` → Web Server (`5173`) → Tunnel Website (`5173`)**, lalu menampilkan:
+- **Website Online:** `https://xxxx.trycloudflare.com` (langsung disalin ke clipboard)
+- **API URL (untuk Mobile APK `Atur URL API`):** `https://yyyy.trycloudflare.com/api`
+
+Tekan `Ctrl + C` di jendela tersebut setelah demo selesai untuk mematikan semua layanan sekaligus.
+
+---
+
+## Panduan Menjalankan Full Stack (Manual per Terminal)
 
 ### 1. Jalankan Ollama Lokal
 

@@ -96,8 +96,8 @@ class OllamaService
             ],
         ];
 
-        // Only pass top-level think: false for qwen3.5 models
-        if (str_contains(strtolower($activeModel), 'qwen3.5')) {
+        // Only pass top-level think: false for qwen3 models
+        if (str_contains(strtolower($activeModel), 'qwen3')) {
             $payload['think'] = false;
         }
 

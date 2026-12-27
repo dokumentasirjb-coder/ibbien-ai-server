@@ -149,10 +149,12 @@
     const activeModelLabel = () => getModelObj(selectedModel)?.label || 'IBBIEN Lokal';
     const activeModelQuota = () => formatQuota(getModelObj(selectedModel));
     const modelLabelForKey = (key) => {
-      const k = key || 'local';
+      const k = key || 'local_fast';
       const found = models.find((m) => m.key === k);
       if (found) return found.label;
       const fallback = {
+        local_fast: 'IBBIEN Cepat',
+        local_smart: 'IBBIEN Cerdas',
         local: 'IBBIEN Lokal',
         flash: 'IBBIEN Flash',
         pro: 'IBBIEN Pro',

@@ -64,19 +64,17 @@ class ChatMessageController extends Controller
     public function chat(Request $request, int $id, AiRouterService $aiRouter): JsonResponse
     {
         $session = $request->user()->chatSessions()->findOrFail($id);
-        $validModels = array_keys(config('ai_models', ['local' => []]));
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:10000'],
-            'model' => ['nullable', 'string', Rule::in($validModels)],
+            'model' => ['nullable', 'string', 'max:50'],
         ], [
             'message.required' => 'Pesan tidak boleh kosong.',
             'message.max' => 'Pesan terlalu panjang (maksimal 10.000 karakter).',
-            'model.in' => 'Model AI yang dipilih tidak valid.',
         ]);
 
         $text = trim($validated['message']);
-        $modelKey = $validated['model'] ?? 'local';
+        $modelKey = $aiRouter->resolveModelKey($validated['model'] ?? null);
 
         if ($text === '') {
             return response()->json([
@@ -149,19 +147,17 @@ class ChatMessageController extends Controller
     public function stream(Request $request, int $id, AiRouterService $aiRouter): JsonResponse|StreamedResponse
     {
         $session = $request->user()->chatSessions()->findOrFail($id);
-        $validModels = array_keys(config('ai_models', ['local' => []]));
 
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:10000'],
-            'model' => ['nullable', 'string', Rule::in($validModels)],
+            'model' => ['nullable', 'string', 'max:50'],
         ], [
             'message.required' => 'Pesan tidak boleh kosong.',
             'message.max' => 'Pesan terlalu panjang (maksimal 10.000 karakter).',
-            'model.in' => 'Model AI yang dipilih tidak valid.',
         ]);
 
         $text = trim($validated['message']);
-        $modelKey = $validated['model'] ?? 'local';
+        $modelKey = $aiRouter->resolveModelKey($validated['model'] ?? null);
 
         if ($text === '') {
             return response()->json([
